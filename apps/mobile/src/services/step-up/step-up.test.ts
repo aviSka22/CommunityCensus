@@ -422,6 +422,28 @@ describe('a risky action', () => {
     expect(world.server.to('challenge')).toHaveLength(1);
   });
 
+  it('leaves the secret of a sign-in alone that came while the request was on its way', async () => {
+    const world = await ready();
+    const { app, server, signIn, held } = world;
+    // The session ended meanwhile, and the server gives it no challenge any more.
+    const said = { error: { code: 'step_up_not_registered', message: { kn: 'ಇಲ್ಲ.', en: 'No.' } } };
+    let goOn = (): void => undefined;
+    const { fetch } = server;
+    world.phone.confirming = {
+      async fetch(url, init) {
+        if (!String(url).endsWith('challenge')) return fetch(url, init);
+        await new Promise<void>((done) => (goOn = done));
+        return new Response(JSON.stringify(said), { status: 409 });
+      },
+    };
+    const pressed = press(world).catch((error: unknown) => error);
+    await quiet();
+    await signIn(app);
+    goOn();
+    expect(await pressed).toBeInstanceOf(SignInFirst);
+    expect(await held(app)).toMatchObject({ standing: 'registered' });
+  });
+
   it('registers first what still waits, when there is time for it', async () => {
     const world = begin();
     const app = await world.open();

@@ -199,10 +199,9 @@ export function createStepUp(parts: StepUpParts): StepUp {
     };
   }
 
-  /** The server has another secret than this phone, or none. */
-  async function signInFirst(memberId: string): Promise<never> {
-    const entry = await read(memberId);
-    if (entry !== null) await mark(memberId, entry, 'useless');
+  /** The server has another secret than the one that was used, or none. A newer one may be good. */
+  async function signInFirst(memberId: string, used: StepUpEntry | null): Promise<never> {
+    if (used !== null) await mark(memberId, used, 'useless');
     throw new SignInFirst();
   }
 
@@ -236,6 +235,8 @@ export function createStepUp(parts: StepUpParts): StepUp {
         async send() {
           if (lock.unlocks() > before) unlockedAt = clock.elapsed();
           if (memberId === null || !isFresh()) throw new NotUnlocked();
+          // A key store that is silent for a moment stops no request that is only sent once more.
+          const used = await read(memberId).catch(() => null);
           for (let isAgain = false; ; isAgain = true) {
             const isNew = act.proof === null;
             try {
@@ -246,7 +247,7 @@ export function createStepUp(parts: StepUpParts): StepUp {
             } catch (error) {
               if (saysNothing(error)) throw error;
               const { code } = error as ServerError;
-              if (code === 'step_up_not_registered') return signInFirst(memberId);
+              if (code === 'step_up_not_registered') return signInFirst(memberId, used);
               if (!USED_UP.includes(code)) {
                 // It was surely not done, and the server may keep that answer under its key.
                 act = newAct();
@@ -256,7 +257,7 @@ export function createStepUp(parts: StepUpParts): StepUp {
               if (isNew && code === 'step_up_invalid') act.strange += 1;
               if (act.strange > 1) {
                 act.strange = 0;
-                return signInFirst(memberId);
+                return signInFirst(memberId, used);
               }
               // Once more by itself, where the unlock was just now.
               if (isAgain || !isFresh()) throw error;
