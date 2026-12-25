@@ -2,7 +2,6 @@ import { act, screen, userEvent, within } from '@testing-library/react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { LOWEST_SUMMARY } from '@/design-system/components/records/RecordSummary';
-import { MOST_MOUNTED } from '@/design-system/layout/long-list';
 import { playList } from '@/dev/played-list';
 import { renderIn, type Cell } from '@/dev/render';
 import type { EntryLine, EntryList } from '@/services/entries/my-entries';
@@ -281,7 +280,7 @@ describe('the page', () => {
     expect(onMore).not.toHaveBeenCalled();
     await list.moveTo(list.end);
     expect(onMore).toHaveBeenCalled();
-    expect(list.most.rows).toBeLessThanOrEqual(MOST_MOUNTED);
+    expect(list.most.rows).toBeLessThanOrEqual(30);
     await act(() => jest.runOnlyPendingTimersAsync());
     jest.useRealTimers();
   });

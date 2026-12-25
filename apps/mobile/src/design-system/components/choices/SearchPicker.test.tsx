@@ -2,7 +2,6 @@ import { act, fireEvent, screen, userEvent, within } from '@testing-library/reac
 import { FlatList, StyleSheet, type TextStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { MOST_MOUNTED } from '@/design-system/layout/long-list';
 import { scale, size, type } from '@/design-system/tokens';
 import { playList } from '@/dev/played-list';
 import { choose, renderIn, scalePhone } from '@/dev/render';
@@ -60,7 +59,7 @@ describe('what the list holds', () => {
         expect(mounted()).toEqual(expect.arrayContaining(inSight(y)));
       }
       expect(most.rows).toBeGreaterThanOrEqual(8);
-      expect(most.rows).toBeLessThanOrEqual(MOST_MOUNTED);
+      expect(most.rows).toBeLessThanOrEqual(30);
     },
   );
 });

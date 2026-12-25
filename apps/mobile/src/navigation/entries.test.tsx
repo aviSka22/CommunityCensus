@@ -316,6 +316,32 @@ describe('a household that waits on this phone', () => {
     expect(word()).toBe('icon-sent');
     expect(screen.getByTestId('review-mobile')).toBeOnTheScreen();
   });
+
+  it('leads nobody into the form who has left its page before that could be opened', async () => {
+    const { phone, server } = await phoneAndServer();
+    app = await openApp(phone, '/', server.keys);
+    const { id } = await saveOne(0);
+    await act(() => router.navigate('/entries'));
+    await settle();
+    await press('entry-1');
+    await settle();
+    const store = records();
+    const open = store.openChangeDraft.bind(store);
+    let goOn: () => void = () => undefined;
+    jest.spyOn(store, 'openChangeDraft').mockImplementationOnce(async (which) => {
+      await new Promise<void>((resolve) => (goOn = resolve));
+      return open(which);
+    });
+    await press('change');
+    expect(await pressBack()).toBe(true);
+    await settle();
+    await act(() => goOn());
+    await settle();
+    expect(path()).toBe('/entries');
+    // Nobody would find it there: the household goes on waiting to be sent.
+    expect(await store.getDraft(id)).toBeNull();
+    expect(chips()[1]).toBe('On this phone, 1');
+  });
 });
 
 describe('a form that was begun from My entries', () => {

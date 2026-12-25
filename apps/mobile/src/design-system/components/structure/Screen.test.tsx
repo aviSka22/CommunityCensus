@@ -17,7 +17,6 @@ import { AppText } from '../../base/AppText';
 import { MainButton } from '../actions/buttons';
 import { TextField } from '../entry/TextField';
 import { OfflineStrip } from '../../states/OfflineStrip';
-import { MOST_MOUNTED } from '../../layout/long-list';
 import { space } from '../../tokens';
 
 import { InSight } from './InSight';
@@ -428,7 +427,7 @@ describe('a long list under the pieces of a page', () => {
         expect(list.mounted()).toEqual(expect.arrayContaining(list.inSight(y)));
       }
       expect(list.most.rows).toBeGreaterThanOrEqual(8);
-      expect(list.most.rows).toBeLessThanOrEqual(MOST_MOUNTED);
+      expect(list.most.rows).toBeLessThanOrEqual(30);
     });
   });
 

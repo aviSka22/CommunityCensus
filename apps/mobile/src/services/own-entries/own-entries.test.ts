@@ -364,6 +364,24 @@ describe('the list of them', () => {
     expect(own.state().entries).toHaveLength(120);
   });
 
+  it('holds nothing of the member before, however late a page comes', async () => {
+    const { own, run, server, app, phone } = await world();
+    server.added.set(ANNA, fromElsewhere(3));
+    await run();
+    let answer = (): void => undefined;
+    server.arriving = () => new Promise((resolve) => (answer = resolve));
+    const listing = own.list();
+    await quiet();
+    app.records = (await openStoreOn(phone, BINA)).store;
+    server.arriving = () => undefined;
+    server.added.set(BINA, fromElsewhere(1));
+    await run();
+    answer();
+    await listing;
+    await quiet();
+    expect(own.state()).toMatchObject({ elsewhere: 1, entries: [] });
+  });
+
   it('is asked for once, however often the page asks meanwhile', async () => {
     const { own, server, limits } = await world();
     server.added.set(ANNA, fromElsewhere(130));

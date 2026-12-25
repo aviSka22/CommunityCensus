@@ -209,6 +209,10 @@ describe('why they are still here', () => {
     await draw(tried, paused('server_busy', nextAt));
     expect(screen.getAllByText('Next try: 8 Mar 2027, 11:46 AM')).toHaveLength(2);
     await screen.unmount();
+    // While a run goes on, there is no next one to be told of.
+    await draw(ONE, { status: { ...AT_REST, isRunning: true, nextRunAt: nextAt } });
+    expect(screen.queryByText(/^Next try/)).toBeNull();
+    await screen.unmount();
     // Without a network it comes when there is one, whatever the plan was.
     await draw(tried, { ...paused('server_busy', nextAt), offline: true });
     expect(screen.queryByText(/^Next try/)).toBeNull();
