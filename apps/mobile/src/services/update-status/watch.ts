@@ -7,7 +7,7 @@ import { decide, type UpdateStatus } from './decide';
 const KEYS = [
   ...(['min_collect_build', 'min_collect_now', 'min_heard_build', 'min_heard_at'] as const),
   ...(['latest_build', 'latest_version', 'update_told', 'update_dismissed'] as const),
-  'store_url',
+  ...(['server_time', 'store_url'] as const),
 ] as const;
 
 export interface UpdateNews {

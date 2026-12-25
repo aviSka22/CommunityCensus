@@ -72,6 +72,16 @@ it('counts 14 days from the first time that this phone heard, also over a restar
   }
 });
 
+it('gives all of them to a phone whose clock was weeks behind when it heard', async () => {
+  const { member, store } = await phoneOf();
+  const { app, watch } = watchOn(store);
+  await checkIn(member, { min_collect_build: '9', server_time: '2027-03-08T04:00:00.000000Z' });
+  app.now = START - 20 * DAY_MS;
+  await watch.look();
+  app.now = START;
+  expect((await watch.look()).status).toMatchObject({ stopsOn: '2027-03-22', isStopped: false });
+});
+
 it('says each thing until the member goes on, and not again', async () => {
   const { member, store } = await phoneOf();
   const { app, watch } = watchOn(store);

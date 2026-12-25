@@ -6,9 +6,11 @@ export interface Noted {
   readonly min_collect_build: string | null;
   /** `true` where older builds damage what they collect: then nobody is given time (PA-51). */
   readonly min_collect_now: string | null;
-  /** The first minimum above this build that the phone heard of, and when, on its own clock. */
+  /** The first minimum above this build that the phone heard of, and when. */
   readonly min_heard_build: string | null;
   readonly min_heard_at: string | null;
+  /** The newest time that the server has told (S17). */
+  readonly server_time: string | null;
   /** The newest build in the store, and what members call it (S29). */
   readonly latest_build: string | null;
   readonly latest_version: string | null;
@@ -55,8 +57,13 @@ const numberIn = (noted: string | null): number =>
   noted !== null && /^\d{1,9}$/.test(noted) ? Number(noted) : 0;
 const dayInIndia = (moment: number): string => inIndia(new Date(moment)).toISOString().slice(0, 10);
 
-/** `build` is 0 where the app does not know its own: a developer's. It is told of nothing. */
-export function decide(noted: Noted, build: number, now: number): Decided {
+/**
+ * `build` is 0 where the app does not know its own: a developer's. It is told of nothing. `clock` is
+ * that of the phone. One that stands behind what the server has told would let the days begin too
+ * early, and they would be over once it is set right.
+ */
+export function decide(noted: Noted, build: number, clock: number): Decided {
+  const now = Math.max(clock, Date.parse(noted.server_time ?? '') || 0);
   const minimum = numberIn(noted.min_collect_build);
   const heardBuild = numberIn(noted.min_heard_build);
   if (build === 0 || minimum <= build) {

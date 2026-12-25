@@ -12,6 +12,7 @@ const NOTHING: Noted = {
   min_collect_now: null,
   min_heard_build: null,
   min_heard_at: null,
+  server_time: null,
   latest_build: null,
   latest_version: null,
   update_told: null,
@@ -105,6 +106,21 @@ describe('the lowest build for new households', () => {
     expect(decide({ ...RAISED, min_heard_at: 'soon' }, BUILD, HEARD).note).toMatchObject({
       min_heard_at: new Date(HEARD).toISOString(),
     });
+  });
+
+  it('counts from the time of the server where the clock was behind it when it was heard', () => {
+    const server_time = new Date(HEARD).toISOString().replace('Z', '000Z');
+    const minimum = noted({ min_collect_build: '9', server_time });
+    const { status, note } = decide(minimum, BUILD, HEARD - 20 * DAY_MS);
+    expect(status).toMatchObject({ stopsOn: '2027-03-22', isStopped: false });
+    // Set right, the clock is 20 days on, and the member still has the days that were told.
+    expect(decide({ ...minimum, ...note }, BUILD, HEARD + DAY_MS)).toMatchObject({
+      ...{ status: { stopsOn: '2027-03-22', isStopped: false }, note: null },
+    });
+    // Nor does a clock that goes back give more days than there are.
+    const later = new Date(HEARD + 15 * DAY_MS).toISOString().replace('Z', '000Z');
+    const set = { ...minimum, ...note, server_time: later };
+    expect(decide(set, BUILD, HEARD).status).toMatchObject({ isStopped: true });
   });
 
   it('is new until it is read, and new again on the day on which it stops', () => {
