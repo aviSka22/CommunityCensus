@@ -128,6 +128,14 @@ describe('the network client', () => {
       expect(asked[0]?.headers).toMatchObject({ ...proof, 'Idempotency-Key': 'key-1' });
     });
 
+    it('is shown by the path that is sent, without the question behind it', async () => {
+      const { client, asked } = setUp([{ status: 200, body: {} }]);
+      await client.send('get', '/v1/me/entries', { as: 'member', query: { limit: 2 }, prove });
+      const { pathname, search } = new URL(asked[0]?.url ?? '');
+      expect(search).toBe('?limit=2');
+      expect(prove).toHaveBeenCalledWith({ method: 'GET', path: pathname, body: '' });
+    });
+
     it('is the same one after a renewal, with nothing asked again', async () => {
       const { client, asked } = setUp([
         refusal(401, 'sign_in_required'),

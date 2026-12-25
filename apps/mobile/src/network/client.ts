@@ -219,13 +219,16 @@ export function createClient(parts: ClientParts): Client {
       if (typeof as === 'object' && 'uploadCredential' in as) {
         headers['X-Upload-Credential'] = as.uploadCredential;
       }
+      const address = addressOf(route, query);
       if (prove !== undefined) {
-        const sent = { method: method.toUpperCase(), path: route, body: text ?? '' };
-        Object.assign(headers, await prove(sent));
+        // The path as it is sent, and not the name that the contract has for the route.
+        const path = address.replace(/\?.*$/, '');
+        const shown = { method: method.toUpperCase(), path, body: text ?? '' };
+        Object.assign(headers, await prove(shown));
       }
 
       const sent = {
-        ...{ method, address: addressOf(route, query), good: status, signal },
+        ...{ method, address, good: status, signal },
         body: text === undefined || gzip === undefined ? text : gzip(text),
       };
 
