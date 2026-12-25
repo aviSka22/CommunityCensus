@@ -5,7 +5,8 @@
 #   tools/checks/failure-table <folder>
 #
 # The folder has the reports of one run: run.json (REPORT=<file> tools/fault-injection/run),
-# server.xml (pytest --junitxml <file>) and app.json (npm test -- --json --outputFile <file>).
+# server.xml (pytest --junitxml <file>) and app.json (npm test -- --json --outputFile <file>), or
+# app-1.json, app-2.json and so on where the app's tests ran in parts.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.checks.failure_table "$@"
