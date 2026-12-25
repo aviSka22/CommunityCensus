@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
 import { Phone } from '@/dev/phone';
+import { playList } from '@/dev/played-list';
 import { choose } from '@/dev/render';
 import {
   connect,
@@ -17,7 +18,7 @@ import {
 } from '@/dev/whole-app';
 import { putMixed } from '@/services/entries/testing';
 import { FakeOwnEntries, type Registered } from '@/services/own-entries/testing';
-import { ANNA, openStoreOn } from '@/services/record-store/testing';
+import { ANNA, openStoreOn, saveAny } from '@/services/record-store/testing';
 import type { RecordContent } from '@/services/record-store/types';
 import { FakeServer } from '@/services/sync/testing';
 
@@ -424,6 +425,52 @@ describe('after the app was installed again', () => {
     texts.forEach((text) => expect(text).toHaveTextContent(new RegExp(en)));
     expect(await written()).toEqual(before);
     await database.close();
+  });
+
+  it('asks the server for that list only where its rows can be seen', async () => {
+    const { phone, server, own } = await phoneAndServer();
+    const { member, store } = await openStoreOn(phone.disk);
+    for (let one = 0; one < 50; one += 1) await saveAny(store);
+    await member.database.close();
+    phone.census = server;
+    phone.entries = own;
+    own.added.set(
+      ANNA,
+      Array.from({ length: 160 }, (_, at) => ({ ...others[0]!, record_id: `e${1000 + at}` })),
+    );
+    app = await openApp(phone, '/', server.keys);
+    await settle();
+    await settle();
+    const limits = () => own.asked.map(({ limit }) => limit);
+    expect(screen.getByTestId('home-count')).toHaveTextContent(/added 210 families/);
+    expect(limits()).toEqual([1]);
+    server.status = 502;
+    await act(async () => void (await saveAny(records())));
+    await settle();
+
+    // One more than a page of the list: the end of it is not in sight.
+    await press('tab-entries');
+    await settle();
+    expect(chips().slice(1, 3)).toEqual(['On this phone, 1', 'Sent, 50']);
+    expect(limits()).toEqual([1]);
+    await press('chip-onThisPhone');
+    await settle();
+    expect(limits()).toEqual([1]);
+    await press('chip-sent');
+    await settle();
+    expect(limits()).toEqual([1, 100]);
+    expect(running.ownEntries.state()).toMatchObject({ elsewhere: 160, hasMore: true });
+
+    // Back among all of them, the way down begins with those of this phone.
+    await press('chip-sent');
+    await settle();
+    const list = playList({
+      ...{ testID: 'rows', row: 'entry-', first: 1, count: 50, height: 680, rowHeight: 160 },
+      above: { testID: 'above-rows', height: 160 },
+    });
+    await list.begin();
+    await list.moveTo(list.end);
+    expect(limits()).toEqual([1, 100]);
   });
 });
 

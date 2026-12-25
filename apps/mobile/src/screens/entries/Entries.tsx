@@ -35,6 +35,9 @@ export function EntriesScreen() {
   const chip = CHIPS.find((one) => one === asked) ?? null;
   const { readAgain, more, ...list } = useEntryList(chip, isInFront);
   const read = list.state === 'ready' ? list.read : null;
+  // The server is asked for a list only where its rows can be seen: mostly nobody goes so far.
+  const isAtEnd = read !== null && isBehind(read, chip);
+  const elsewhere = useOwnEntries(isInFront && isAtEnd, offline);
   useEffect(() => {
     if (read === null) return;
     const frame = requestAnimationFrame(() => pageTiming.drawn());
@@ -50,7 +53,7 @@ export function EntriesScreen() {
     <>
       <EntriesView
         list={list}
-        elsewhere={useOwnEntries(isInFront, offline)}
+        elsewhere={elsewhere}
         chip={chip}
         inFlight={useSyncStatus().inFlight}
         offline={offline}
@@ -68,7 +71,7 @@ export function EntriesScreen() {
         }}
         onMore={() => {
           more();
-          void ownEntries.more();
+          if (isAtEnd) void ownEntries.more();
         }}
         onAskAgain={() => void ownEntries.list({ isAskedFor: true })}
         onReadAgain={readAgain}
@@ -108,16 +111,17 @@ const NOTHING: EntryList = {
   hasMore: false,
 };
 
+/** All that the server has of them is sent. They stand behind the last one of this phone. */
+const isBehind = ({ hasMore }: EntryList, chip: Chip | null): boolean =>
+  !hasMore && (chip === null || chip === 'sent');
+
 export function EntriesView(props: EntriesViewProps) {
   const { list, elsewhere, chip, inFlight, offline, tooOld } = props;
   const { onChip, onOpen, onMore, onAskAgain, onReadAgain, onAdd } = props;
-  const { counts, lines, hasMore } = list.state === 'ready' ? list.read : NOTHING;
+  const read = list.state === 'ready' ? list.read : NOTHING;
+  const { counts, lines } = read;
   const isNone = CHIPS.every((one) => counts[one] === 0);
-  // All that the server has of them is sent. They stand behind the last one of this phone.
-  const beyond =
-    hasMore || (chip !== null && chip !== 'sent')
-      ? []
-      : elsewhereRows({ ...elsewhere, offline, onAskAgain });
+  const beyond = isBehind(read, chip) ? elsewhereRows({ ...elsewhere, offline, onAskAgain }) : [];
   return (
     <ScreenStates
       state={list.state === 'ready' && isNone && beyond.length === 0 ? 'empty' : list.state}
