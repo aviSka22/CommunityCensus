@@ -51,5 +51,11 @@ const ANSWERS: Readonly<Record<string, LastAnswer>> = {
   session_expired: 'sign_in',
   no_session: 'sign_in',
 };
-export const lastAnswerOf = (code: string): LastAnswer =>
-  Object.hasOwn(ANSWERS, code) ? (ANSWERS[code] ?? 'not_taken') : 'not_taken';
+/** With a receipt. The server has lost the household since (S17). */
+const TAKEN: readonly string[] = ['received', 'held', 'already_held'];
+
+/** Null where the server had taken it: that it goes again now is no refusal, and nobody's fault. */
+export function lastAnswerOf(code: string): LastAnswer | null {
+  if (TAKEN.includes(code)) return null;
+  return Object.hasOwn(ANSWERS, code) ? (ANSWERS[code] ?? 'not_taken') : 'not_taken';
+}

@@ -58,3 +58,7 @@ it.each([
 ])('says %s for each of %j', (words, codes) => {
   expect(codes.map(lastAnswerOf)).toEqual(codes.map(() => words));
 });
+
+it('says nothing of an answer that came with a receipt: the server has lost the household since', () => {
+  expect(['received', 'held', 'already_held'].map(lastAnswerOf)).toEqual([null, null, null]);
+});

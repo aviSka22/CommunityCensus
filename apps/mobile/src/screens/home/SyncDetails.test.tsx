@@ -97,6 +97,12 @@ describe('the families that wait', () => {
     expect(lines(1)).toContain(kn);
   });
 
+  it('say of one that the server had and has lost that it was tried, and not that it was refused', async () => {
+    const attempts = { count: 1, lastAnswer: 'received', nextAt: null };
+    await draw(of([waiting('0001', { attempts })]));
+    expect(lines(1)).toEqual(['K7FM-0001', 'On this phone', 'Tried 1 time']);
+  });
+
   it('say which of them is on its way, being changed, or in need of attention', async () => {
     const status = { ...AT_REST, isRunning: true, inFlight: ['0001', '0004'] };
     const attempts = { count: 1, lastAnswer: 'payload_hash', nextAt: null };
