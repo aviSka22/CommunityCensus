@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import Annotated
 
 import pytest
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
@@ -254,6 +254,13 @@ def a_proof_with_a_query_beside_it() -> None:
     gated_router("/x", "x").post("/x")(function)
 
 
+def a_proof_with_a_query_in_one_model() -> None:
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function(_: StepUp, asked: Annotated[Sent, Query()]) -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
 def a_proof_with_a_query_further_down() -> None:
     def area(area_id: uuid.UUID) -> uuid.UUID:
         return area_id
@@ -282,6 +289,7 @@ def a_proof_with_a_query_further_down() -> None:
         a_proof_that_nobody_asks_for,
         a_proof_that_the_declaration_hides,
         a_proof_with_a_query_beside_it,
+        a_proof_with_a_query_in_one_model,
         a_proof_with_a_query_further_down,
     ],
 )

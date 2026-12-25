@@ -624,13 +624,17 @@ def test_the_database_keeps_a_used_challenge_as_it_is(
     server: Server, phone: ConfirmingPhone
 ) -> None:
     phone.confirm("POST", PATH, BODY)
+    phone.send("POST", PATH, BODY + b" ", headers=phone.proof("POST", PATH, BODY))
     phone.challenge()
-    used, unused = "WHERE used_at IS NOT NULL", "WHERE used_at IS NULL"
+    used, wrong = "WHERE result = 'accepted'", "WHERE result = 'invalid'"
+    unused = "WHERE used_at IS NULL"
     no_right, never_back, append_only, check = "42501", "CC004", "CC001", "23514"
     attempts = {
         f"UPDATE step_up_challenge SET used_at = NULL, result = NULL {used}": never_back,
         f"UPDATE step_up_challenge SET result = 'invalid' {used}": never_back,
         f"UPDATE step_up_challenge SET used_at = now() {used}": never_back,
+        f"UPDATE step_up_challenge SET used_at = NULL, result = NULL {wrong}": never_back,
+        f"UPDATE step_up_challenge SET result = 'accepted' {wrong}": never_back,
         f"UPDATE step_up_challenge SET result = 'accepted' {unused}": check,
         f"UPDATE step_up_challenge SET result = 'made_up', used_at = now() {unused}": check,
     }
@@ -655,4 +659,4 @@ def test_the_database_keeps_a_used_challenge_as_it_is(
     with psycopg.connect(server.database.release, autocommit=True) as owner:
         assert {one: refusal(owner, one) for one in attempts} == attempts
         assert {refusal(owner, one) for one in fixed + removals} == {append_only}
-    assert results(server) == ["accepted", None]
+    assert results(server) == ["accepted", "invalid", None]

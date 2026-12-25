@@ -263,8 +263,16 @@ def test_a_phone_gets_twenty_challenges_in_an_hour(server: Server) -> None:
     assert least <= int(refused.headers["Retry-After"]) <= most <= 3000
     assert refused.json()["error"]["retry_after_seconds"] == int(refused.headers["Retry-After"])
     another.challenge()
-    server.later(3001)
+    server.later(2900)
+    assert phone.send("POST", CHALLENGE).status_code == 429
+    server.later(101)
     phone.challenge()
+    # No row ever goes, and each challenge counts those of its phone.
+    indexes = server.rows(
+        "SELECT indexdef FROM pg_indexes WHERE tablename = 'step_up_challenge'"
+        " AND indexdef LIKE '%(device_id, created_at)'"
+    )
+    assert len(indexes) == 1
 
 
 def test_a_sign_in_with_a_code_begins_the_limit_anew(
