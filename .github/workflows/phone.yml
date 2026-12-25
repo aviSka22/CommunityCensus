@@ -372,10 +372,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # Maestro alone needs it here, and takes 17 or newer. These Macs have one, so nothing is fetched:
+      # the site that has them was offline on 25 December 2026, and with it every iPhone job.
+      - name: Java for Maestro, the one that the Mac has
+        run: |
+          for version in 21 17 17+; do
+            if home="$(/usr/libexec/java_home -v "$version" 2>/dev/null)"; then break; fi
+          done
+          "$home/bin/java" -version
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+          echo "$home/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
