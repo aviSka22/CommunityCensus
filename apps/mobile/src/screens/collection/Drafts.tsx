@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
-import { Icon } from '@/design-system/base/Icon';
+import { Mark } from '@/design-system/base/Mark';
 import {
   MainButton,
   SecondaryButton,
@@ -10,10 +10,9 @@ import {
 } from '@/design-system/components/actions/buttons';
 import { Card } from '@/design-system/components/structure/Card';
 import { Dialog } from '@/design-system/components/structure/Dialog';
-import type { IconName } from '@/design-system/icons/paths';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { useAppearance } from '@/design-system/theme/appearance';
-import { space, type TextTone } from '@/design-system/tokens';
+import { space } from '@/design-system/tokens';
 import { useFormat, useLanguage, useSpoken, type Words } from '@/i18n';
 import type { DraftLine } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
@@ -54,18 +53,6 @@ export const DiscardQuestion = ({ name, onDiscard, onKeep }: DiscardQuestionProp
     onClose={onKeep}
     testID="discard-question"
   />
-);
-
-interface MarkProps {
-  readonly icon: IconName;
-  readonly words: Words;
-  readonly tone: TextTone;
-}
-const Mark = ({ icon, words, tone }: MarkProps) => (
-  <View style={styles.mark}>
-    <Icon name={icon} tone={tone} />
-    <AppText words={words} tone={tone} />
-  </View>
 );
 
 interface DraftCardProps {
@@ -186,5 +173,4 @@ export function DraftsView(
 
 const styles = StyleSheet.create({
   drafts: { gap: space.lg },
-  mark: { flexDirection: 'row', gap: space.sm },
 });

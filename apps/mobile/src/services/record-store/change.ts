@@ -7,7 +7,7 @@ import { addDraft, atBeginningOf, draftIn } from './draft-rows';
 import type { InFlight } from './in-flight';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Draft, RecordContent } from './types';
+import type { Draft } from './types';
 
 /** The page on which a saved household opens again: it shows every answer, and each can be changed. */
 const OPENS_AT = 'review';

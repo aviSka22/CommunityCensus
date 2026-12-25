@@ -35,8 +35,19 @@ const VIEW: Readonly<Record<Page, ComponentType<StepProps>>> = {
 /** Where a tap that is measured has led to. */
 const DRAWN: readonly CollectionState['stage'][] = ['choose', 'form', 'saved'];
 
+/** The form at its address: `over` says that it was begun from the page below it. */
+export function CollectionRoute() {
+  const { over } = useLocalSearchParams<{ over?: string }>();
+  return <CollectionScreen leadsBack={over !== undefined} />;
+}
+
+export interface CollectionScreenProps {
+  /** To the page below: My entries, or the page of a household. Else it ends at Home. */
+  readonly leadsBack?: boolean;
+}
+
 /** The form is one route. Which page of it stands is the flow's to say, also after a restart. */
-export function CollectionScreen() {
+export function CollectionScreen({ leadsBack = false }: CollectionScreenProps) {
   const router = useRouter();
   const flow = useFlow();
   const form = useCollection();
@@ -44,16 +55,14 @@ export function CollectionScreen() {
   const { add, sheet, tooOld } = useAddHousehold(() => void flow.startNew());
   const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
-  // My entries, or the page of a household: the form lies over it, and leads back to it.
-  const { over } = useLocalSearchParams<{ over?: string }>();
 
   // The phone's own back button and gesture do what Back does.
   usePreventRemove(!isOver, flow.back);
   useEffect(() => {
     if (stage !== 'closed') return;
-    if (over !== undefined && router.canGoBack()) router.back();
+    if (leadsBack && router.canGoBack()) router.back();
     else router.dismissTo('/');
-  }, [stage, over, router]);
+  }, [stage, leadsBack, router]);
   useEffect(() => {
     if (!DRAWN.includes(stage)) return;
     const frame = requestAnimationFrame(() => flow.timing.drawn());
