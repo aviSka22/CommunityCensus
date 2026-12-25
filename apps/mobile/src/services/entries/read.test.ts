@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import type { Cursor } from '@/services/record-store/entries';
-import { ANNA, chance, openStoreOn } from '@/services/record-store/testing';
+import { writeStatus } from '@/services/record-store/phone-status';
+import { ANNA, chance, openStoreOn, rowsOf } from '@/services/record-store/testing';
 import { STEPS } from '@/storage/migrations/steps';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -120,6 +121,61 @@ it('stands once in the list while a change of it is open, and still waits', asyn
   expect(await read.waitingRecords()).toMatchObject([{ id, isOpen: true }]);
 });
 
+it('stands once also beside another one of its kind, which is not being changed', async () => {
+  const { read, store } = await openedPhone();
+  const [changing, other] = [await save(store), await save(store)];
+  await store.openChangeDraft(changing);
+  const listed = async (chip: Chip | null) =>
+    (await read.page(chip, null)).entries.map(({ id, kind }) => `${kind} ${id}`).sort();
+  expect(await listed(null)).toEqual([`draft ${changing}`, `saved ${other}`]);
+  expect(await listed('on_this_phone')).toEqual([`saved ${other}`]);
+});
+
+it('says of 300 households with any marks what one counts by hand in the rows of the phone', async () => {
+  const { read, store, member } = await openedPhone();
+  const pick = chance(1827);
+  const changing = new Set<unknown>();
+  for (let at = 0; at < 300; at += 1) {
+    const id = await save(store);
+    if (pick([true, ...Array<boolean>(9).fill(false)])) {
+      changing.add((await store.openChangeDraft(id)).recordId);
+      continue;
+    }
+    await become(member, id, {
+      state: pick(['saved', 'received', 'held', 'secured', 'trimmed']),
+      stuck: pick([0, 0, 0, 1]),
+      change_not_sent: pick([0, 0, 0, 1]),
+      hold_reason: pick([null, 'no_live_sign_in', 'not_bound_phone']),
+      server_status: pick([null, null, 'released', 'returned', 'duplicate', 'corrected', 'erased']),
+    });
+  }
+  /** Design-system, section 6, and what "with your leader" means (sync-protocol, section 3). */
+  const isAsked = (row: Record<string, unknown>) =>
+    row['stuck'] === 1 || row['change_not_sent'] === 1 || row['server_status'] === 'returned';
+  const isWithLeader = (row: Record<string, unknown>) =>
+    row['state'] === 'held' || (row['hold_reason'] !== null && row['server_status'] !== 'released');
+  const rows = (await rowsOf(member)).records.filter(({ id }) => !changing.has(id));
+  const under = {
+    on_this_phone: rows.filter((row) => !isAsked(row) && row['state'] === 'saved'),
+    sent: rows.filter((row) => !isAsked(row) && row['state'] !== 'saved'),
+    needs_attention: rows.filter(isAsked),
+  };
+  const idsIn = (some: readonly Record<string, unknown>[]) => some.map(({ id }) => id).sort();
+  const counts = await read.counts();
+  expect(counts.draft).toBe(changing.size);
+  for (const chip of ['on_this_phone', 'sent', 'needs_attention'] as const) {
+    const listed = (await pagesOf(read, chip)).flat();
+    expect(listed.map(({ id }) => id).sort()).toEqual(idsIn(under[chip]));
+    expect(counts[chip]).toBe(under[chip].length);
+    expect(listed.length).toBeGreaterThan(20);
+  }
+  const all = (await pagesOf(read, null)).flat();
+  const withLeader = all.filter((one) => one.kind === 'saved' && one.withLeader);
+  expect(withLeader.map(({ id }) => id).sort()).toEqual(idsIn(under.sent.filter(isWithLeader)));
+  expect(new Set(all.map(({ id }) => id)).size).toBe(300);
+  expect(all).toHaveLength(300);
+});
+
 it('does not count a form in which nothing was given', async () => {
   const { read, store } = await openedPhone();
   await store.createDraft(1, 'meeting');
@@ -210,6 +266,16 @@ describe('those that wait', () => {
     expect(waiting.every(({ reference }) => /^K7FM-\d{4}$/.test(reference))).toBe(true);
   });
 
+  it('are told with how it went by a file of the first structure that notes it', async () => {
+    const { store, member } = await openStoreOn(new PhoneFolder(), ANNA, STEPS.slice(0, 2));
+    expect(member.structure).toBe(2);
+    const id = await save(store);
+    await store.sending.noteFailure([id], { code: 'too_slow', countsAgainstIt: false });
+    expect(await createEntriesRead(store, NONE).waitingRecords()).toMatchObject([
+      { id, attempts: { count: 1, lastAnswer: 'too_slow' } },
+    ]);
+  });
+
   it('are told in a file too whose structure could not be brought to this one', async () => {
     const phone = new PhoneFolder();
     const { store, member } = await openStoreOn(phone, ANNA, STEPS.slice(0, 1));
@@ -223,7 +289,7 @@ describe('those that wait', () => {
 });
 
 it('knows when the server was last heard, from what it signed', async () => {
-  const { read, store } = await openedPhone();
+  const { read, store, member } = await openedPhone();
   expect(await read.lastSyncAt()).toBeNull();
   for (const [at, server_time] of [
     '2027-03-08T06:12:49.120000Z',
@@ -242,4 +308,19 @@ it('knows when the server was last heard, from what it signed', async () => {
   }
   expect(await read.lastSyncAt()).toBe('2027-03-08T06:12:49.120000Z');
   expect(await read.waiting()).toBe(0);
+  // Or at a check-in, where that was later (S17).
+  const checkIn = (at: string) =>
+    member.database.write((transaction) => writeStatus(transaction, 'server_time', at));
+  await checkIn('2027-03-08T06:12:00.000000Z');
+  expect(await read.lastSyncAt()).toBe('2027-03-08T06:12:49.120000Z');
+  await checkIn('2027-03-09T03:30:00.000000Z');
+  expect(await read.lastSyncAt()).toBe('2027-03-09T03:30:00.000000Z');
+});
+
+it('knows it after the first check-in too, when no household has gone yet', async () => {
+  const { read, member } = await openedPhone();
+  await member.database.write((transaction) =>
+    writeStatus(transaction, 'server_time', '2027-03-08T06:12:00.000000Z'),
+  );
+  expect(await read.lastSyncAt()).toBe('2027-03-08T06:12:00.000000Z');
 });

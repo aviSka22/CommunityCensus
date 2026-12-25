@@ -2,7 +2,7 @@ import { act, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
-import { Phone } from '@/dev/phone';
+import { BELA, Phone, sentCode, signedIn } from '@/dev/phone';
 import { playList } from '@/dev/played-list';
 import { choose } from '@/dev/render';
 import {
@@ -15,10 +15,12 @@ import {
   running,
   signInOn,
   take,
+  type,
+  user,
 } from '@/dev/whole-app';
 import { putMixed } from '@/services/entries/testing';
 import { FakeOwnEntries, type Registered } from '@/services/own-entries/testing';
-import { ANNA, openStoreOn, saveAny } from '@/services/record-store/testing';
+import { ANNA, BINA, openStoreOn, saveAny } from '@/services/record-store/testing';
 import type { RecordContent } from '@/services/record-store/types';
 import { FakeServer } from '@/services/sync/testing';
 
@@ -35,6 +37,8 @@ loadPages();
 /** Half a minute after the time that the server signs. */
 const NOW = Date.parse('2027-03-08T06:13:19Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A page that another one covers is still there. */
+const HIDDEN = { includeHiddenElements: true };
 const HALF_A_DAY = 12 * 60 * 60;
 
 /** A phone where Anna is signed in, and a server that knows her and her households. */
@@ -471,6 +475,44 @@ describe('after the app was installed again', () => {
     await list.begin();
     await list.moveTo(list.end);
     expect(limits()).toEqual([1, 100]);
+  });
+});
+
+describe('a second member on the same phone', () => {
+  it('reads nothing of the first one, whose pages were still open', async () => {
+    const { phone, server } = await phoneAndServer();
+    server.sessions.set(`cca_${BINA}`, BINA);
+    app = await openApp(phone, '/', server.keys);
+    const { id, reference } = await saveOne(0);
+    const name = String(givenHousehold(0).answers['head_name']);
+    await act(() => router.navigate('/entries?chip=on_this_phone'));
+    await settle();
+    expect(heads()).toEqual([name]);
+    await press('entry-1');
+    await settle();
+    expect(path()).toBe(`/record/${id}`);
+
+    await act(() => router.navigate('/mobile'));
+    phone.replies = [sentCode, signedIn(BINA, { device_id: BINA })];
+    await user.clear(screen.getByTestId('mobile-number'));
+    await type('mobile-number', BELA);
+    await press('send-code');
+    await type('otp-code', '123456');
+    await press('check-code');
+    await settle();
+    expect(running.auth.state().memberId).toBe(BINA);
+    // Nowhere, also on no page that is covered.
+    const isRead = () =>
+      [name, reference].filter((text) => screen.queryAllByText(text, HIDDEN).length > 0);
+    expect(isRead()).toEqual([]);
+    await act(() => router.navigate('/entries'));
+    await settle();
+    expect(isRead()).toEqual([]);
+    expect(screen.queryAllByTestId(/^entry-/)).toEqual([]);
+    await act(() => router.push(`/record/${id}`));
+    await settle();
+    expect(screen.getByText('This family is not on this phone.')).toBeOnTheScreen();
+    expect(isRead()).toEqual([]);
   });
 });
 

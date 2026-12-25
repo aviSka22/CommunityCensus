@@ -106,6 +106,16 @@ describe('a change of a household', () => {
     ['a person more', (store, id) => store.addPerson(id)],
     ['a person less', (store, id, of) => store.removePerson(id, second(of))],
     [
+      'somebody else in the place of one, with the same answers',
+      (store, id, of) =>
+        store.updateDraft(id, (content) => ({
+          ...content,
+          persons: content.persons.map((one) =>
+            one.id === second(of) ? { ...one, id: '22222222-0000-4000-8000-000000000001' } : one,
+          ),
+        })),
+    ],
+    [
       'the people in another order',
       (store, id) =>
         store.updateDraft(id, (content) => ({
