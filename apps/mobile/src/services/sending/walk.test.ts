@@ -14,6 +14,7 @@ import {
 import type { Saved } from '@/services/record-store/types';
 import { createCheckin } from '@/services/sync/checkin';
 import { FACTS, FakeCheckins, newId, NOTHING_NEW } from '@/services/sync/checkin-testing';
+import { dayInIndia } from '@/services/sync/moments';
 import { FakeServer, TestClock, type AnswerSent } from '@/services/sync/testing';
 import type { SentRecord, Transport } from '@/services/sync/transport';
 import { failing } from '@/storage/node/phone';
@@ -61,7 +62,7 @@ const LATER = ['returned', 'duplicate', 'withdrawn', 'corrected', 'cleared'] as 
 const met = {
   ...{ kills: 0, changesNotSent: 0, stuck: 0, held: 0, received: 0, onCredential: 0 },
   ...{ checkins: 0, newerLedgers: 0, busyAnswers: 0, stoppedRequests: 0 },
-  ...{ reportsTaken: 0, wordsHeard: 0, letGo: 0 },
+  ...{ reportsTaken: 0, wordsHeard: 0, letGo: 0, notAskedAgain: 0 },
 };
 
 /**
@@ -83,6 +84,10 @@ async function begin(seed: number) {
   census.pageSize = 2;
   /** By household: from which of these words the phone has it that it shows. */
   const heard = new Map<string, number>();
+  /** The day on which the server last answered for a member, where the phone has surely noted it. */
+  const heardOn = new Map<string, string>();
+  /** Counts what can keep the phone from noting something. */
+  let troubles = 0;
   /** Those whose sign-in is over for good, until they sign in again. */
   const expired = new Set<string>();
   /** What must never be, and was. */
@@ -220,13 +225,37 @@ async function begin(seed: number) {
         }
       };
       const facts = () => Promise.resolve(FACTS);
+      let answered: string[] = [];
       const run = createCheckin({
-        ...{ ...parts, transport: { checkIn }, facts, newId, reference: NOTHING_NEW },
+        ...{ ...parts, facts, newId, reference: NOTHING_NEW },
+        transport: {
+          async checkIn(...request) {
+            const said = await checkIn(...request);
+            answered.push(request[0]);
+            // What the file says from here on is known once the run is over without a trouble.
+            heardOn.delete(request[0]);
+            return said;
+          },
+        },
       });
-      return (due) => {
+      return async (due) => {
         met.checkins += 1;
         if (due.moment === 'newer_epoch') met.newerLedgers += 1;
-        return run(due);
+        const [before, today] = [troubles, dayInIndia(clock.now().getTime())];
+        const heardToday = MEMBERS.filter(
+          (one) => one !== due.own?.memberId && heardOn.get(one) === today,
+        );
+        answered = [];
+        try {
+          await run(due);
+        } finally {
+          // Whoever has not the app is asked about once a day (PA-68). No newer ledger comes for good.
+          const again = heardToday.filter((one) => answered.includes(one));
+          if (due.moment !== 'newer_epoch' && again.length > 0) wrong.push('asked twice in a day');
+          met.notAskedAgain += heardToday.length - again.length;
+          const isSure = troubles === before && !isDead && !isFull && phone.silent === null;
+          if (isSure && !due.signal.aborted) answered.forEach((one) => heardOn.set(one, today));
+        }
       };
     };
     return { through, checkin };
@@ -413,9 +442,13 @@ async function begin(seed: number) {
       expired.add(member);
       for (const [token, one] of server.sessions) if (one === member) server.sessions.delete(token);
     },
-    timePasses: () =>
-      clock.pass(pick([SECOND, 30 * SECOND, 2 * MINUTE, 11 * MINUTE, HOUR, DAY]), () => wait(30)),
+    timePasses() {
+      troubles += 1;
+      const time = pick([SECOND, 30 * SECOND, 2 * MINUTE, 11 * MINUTE, HOUR, DAY]);
+      return clock.pass(time, () => wait(30));
+    },
     async clockIsSet() {
+      troubles += 1;
       clock.set(clock.now().getTime() + pick([-3 * 365 * DAY, -DAY, -HOUR, HOUR, 30 * DAY]));
     },
     async serverSays() {
@@ -446,9 +479,11 @@ async function begin(seed: number) {
       if (pick([true, false])) budget.abort();
     },
     async storageIsFull() {
+      troubles += 1;
       isFull = pick([true, false]);
     },
     async keyStoreIsSilent() {
+      troubles += 1;
       const other = MEMBERS.find((member) => member !== app.auth.state().memberId);
       phone.silent = pick([null, new RegExp(`^(dbkey|upload)\\.${other}`)]);
     },
@@ -457,6 +492,7 @@ async function begin(seed: number) {
       await start();
     },
     async kill() {
+      troubles += 1;
       stepsLeft = pick(upTo(LONGEST)) + 1;
     },
   };

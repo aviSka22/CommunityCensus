@@ -258,7 +258,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   function begin(one: Own | null, signal: AbortSignal): OneRun {
     const askOfLedger = async () => {
-      momentsOf(one).come('newer_epoch');
+      momentsOf(one).newerLedger();
       await checkIn(one, signal);
     };
     return createOneRun({

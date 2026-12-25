@@ -61,10 +61,19 @@ it('one check-in does for every moment before it, and one that is taken is not d
   const moments = createMoments(() => NOON, undefined);
   moments.heard('opened');
   moments.heard('sync_now');
-  moments.come('newer_epoch');
   expect(moments.take()).toBe('opened');
   expect(moments.due()).toBeNull();
   expect(moments.take()).toBeNull();
+});
+
+it('a newer ledger stands in the place of the others: it is a moment for everybody here', () => {
+  const moments = createMoments(() => NOON, undefined);
+  moments.heard('opened');
+  moments.newerLedger();
+  moments.heard('sync_now');
+  moments.comeDaily(undefined);
+  expect(moments.take()).toBe('newer_epoch');
+  expect(moments.due()).toBeNull();
 });
 
 describe('from the background', () => {

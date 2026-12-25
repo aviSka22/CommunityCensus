@@ -1,4 +1,5 @@
 import { NoAnswer, ServerError } from '@/network/errors';
+import { ledgerIn } from '@/services/record-store/known-ledger';
 import { readStatus, writeStatus } from '@/services/record-store/phone-status';
 import type { DeviceIndex, MemberFile } from '@/storage/device-index';
 
@@ -79,6 +80,15 @@ interface Member {
   readonly files: readonly NamedFile[];
 }
 
+/** What a file knows of the server. */
+interface Known {
+  /** Of its ledger. */
+  readonly epoch: number;
+  readonly isOfToday: boolean;
+}
+/** No file of theirs opens now, or nobody has looked. */
+const NOTHING_KNOWN: Known = { epoch: 0, isOfToday: false };
+
 /** What came of one request for a member. */
 interface Heard {
   readonly answer: CheckinAnswer;
@@ -112,9 +122,9 @@ const isOfAll = (error: unknown): boolean =>
 
 /**
  * The check-in (sync-protocol, section 4): after the households, and at its moments alone, one
- * request for each member with a file on this phone. Who is signed in comes first, and what fails
- * for one holds back no other. It fails where it did not come to its end for who is signed in. What
- * an answer has brought by then stays, and the next moment asks for the rest.
+ * request for who is signed in, and one a day for each other member with a file on this phone. What
+ * fails for one holds back no other. It fails where it did not come to its end for who is signed in.
+ * What an answer has brought by then stays, and the next moment asks for the rest.
  */
 export function createCheckin(parts: CheckinParts): (run: CheckinRun) => Promise<void> {
   const { transport, keys, open, facts, reference, newId, now } = parts;
@@ -290,25 +300,31 @@ export function createCheckin(parts: CheckinParts): (run: CheckinRun) => Promise
     return { answer, isMore: isMore === true && isFurther, files: took };
   }
 
-  /** Once a day is enough for those whom nobody waits for (PA-33). */
-  async function wasHeardToday({ files }: Member): Promise<boolean> {
+  /** Which ledger the file of a member knows, and whether the server has answered for them today. */
+  async function knownBy({ files }: Member): Promise<Known> {
     for (const { whileOpen } of files) {
-      const last = await whileOpen((file) => readStatus(file.member.database, 'last_contact_at'));
-      if (last === null) continue;
-      return last !== '' && dayInIndia(last) === dayInIndia(now().getTime());
+      const found = await whileOpen(async ({ member: { database } }) => ({
+        epoch: (await ledgerIn(database)).ledgerEpoch,
+        last: (await readStatus(database, 'last_contact_at')) ?? '',
+      }));
+      if (found === null) continue;
+      const { epoch, last } = found;
+      const isOfToday = last !== '' && dayInIndia(last) === dayInIndia(now().getTime());
+      return { epoch, isOfToday };
     }
-    return false;
+    return NOTHING_KNOWN;
   }
 
   return async ({ own, moment, signal, onLost }) => {
     /** The last answer for who is signed in. */
-    let ofOwn: CheckinAnswer | null = null;
+    const ofOwn: { answer: CheckinAnswer | null } = { answer: null };
     let trouble: unknown = new NoAnswer('stopped');
+    /** The newest ledger that any file knows. A receipt has told of a newer one, and not of which. */
+    let newest = moment === 'newer_epoch' ? Infinity : 0;
+    let isAnswering = true;
 
-    for (const member of membersHere(own)) {
-      if (signal.aborted) break;
+    async function ask(member: Member): Promise<void> {
       try {
-        if (member.own === null && moment === 'daily' && (await wasHeardToday(member))) continue;
         let last: CheckinAnswer | null = null;
         let { files } = member;
         for (let page = 1; page <= MOST_PAGES; page += 1) {
@@ -317,14 +333,32 @@ export function createCheckin(parts: CheckinParts): (run: CheckinRun) => Promise
           if (heard?.isMore !== true) break;
           ({ files } = heard);
         }
-        if (member.own !== null) ofOwn = last;
+        if (member.own !== null) ofOwn.answer = last;
+        newest = Math.max(newest, (await knownBy(member)).epoch);
       } catch (error) {
         if (member.own !== null) trouble = error;
-        if (isOfAll(error)) break;
+        isAnswering = !isOfAll(error);
       }
     }
+
+    // Whoever has the app is asked about at each of its moments. For everybody else once a day is
+    // enough (PA-68).
+    const passedOver: (Known & { readonly member: Member })[] = [];
+    for (const member of membersHere(own)) {
+      if (signal.aborted || !isAnswering) break;
+      const known = member.own === null ? await knownBy(member) : NOTHING_KNOWN;
+      newest = Math.max(newest, known.epoch);
+      if (known.isOfToday) passedOver.push({ member, ...known });
+      else await ask(member);
+    }
+    // But where the ledger is a newer one than their file knows, the server may have lost what they
+    // have sent, and that does not wait.
+    for (const { member, epoch } of passedOver) {
+      if (signal.aborted || !isAnswering) break;
+      if (epoch < newest) await ask(member);
+    }
     if (own === null) return;
-    if (ofOwn === null) throw trouble;
-    await reference.fetchNew(ofOwn, signal);
+    if (ofOwn.answer === null) throw trouble;
+    await reference.fetchNew(ofOwn.answer, signal);
   };
 }

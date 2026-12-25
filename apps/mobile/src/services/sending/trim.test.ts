@@ -23,7 +23,8 @@ import {
 } from './testing';
 
 const KEY = `dbkey.${ANNA}`;
-const [HERS, HIS, HER_CREDENTIAL] = [`cca_${ANNA}`, `cca_${BINA}`, `ccu_${ANNA}`];
+const [HERS, HIS] = [`cca_${ANNA}`, `cca_${BINA}`];
+const [HER_CREDENTIAL, HIS_CREDENTIAL] = [`ccu_${ANNA}`, `ccu_${BINA}`];
 const checkin: NonNullable<SendingParts['checkin']> = (parts) =>
   createCheckin({
     ...{ ...parts, newId, reference: NOTHING_NEW, facts: () => Promise.resolve(FACTS) },
@@ -106,9 +107,15 @@ it('restore-shared-phone: hers go again on her credential, though she never sign
   const binas = await app.save(1);
   const before = await rowsFor(phone, 'revision', ANNA);
   copied(signing);
-  await app.triggers.syncNow();
+  /** She is asked about once a day, and he each time (PA-68). */
+  const syncNextDay = async () => {
+    await app.pass(DAY);
+    await app.triggers.syncNow();
+  };
+  await syncNextDay();
   expect(await statesOf(phone, ANNA)).toEqual(['secured', 'secured']);
 
+  // It is still the same day. His check-in hears of the restore, and hers does not wait for the next.
   lostAll(signing);
   server.requests.length = 0;
   await app.triggers.syncNow();
@@ -121,13 +128,97 @@ it('restore-shared-phone: hers go again on her credential, though she never sign
   // The server holds them now until she signs in. They are safe all the same, and hers go in time.
   expect(await statesOf(phone, ANNA)).toEqual(['held', 'held']);
   copied(signing);
-  await app.triggers.syncNow();
+  await syncNextDay();
   signing.census.time = serverTime(7 * DAY);
-  await app.triggers.syncNow();
-  await app.triggers.syncNow();
+  await syncNextDay();
+  await syncNextDay();
   expect(await statesOf(phone, ANNA)).toEqual(['trimmed', 'trimmed']);
   expect(await statesOf(phone, BINA)).toEqual(['trimmed']);
   expect(server.checkins.at(-1)?.on).toBe(HER_CREDENTIAL);
+});
+
+describe('two members on whose phone nobody is signed in', () => {
+  /**
+   * The server has answered for both today, but for him only where `isHisLeft` is not set. Hers comes
+   * first. `isWaiting`: she was there once more, and one household of hers has not gone yet.
+   */
+  async function openForNobody(signing: Signing, { isHisLeft = false, isWaiting = false } = {}) {
+    const { server, census } = signing;
+    const { phone, clock, app } = await appOfAnna({ server, checkin });
+    await app.save(1);
+    await app.signIn(BINA);
+    await app.save(1);
+    if (isWaiting) {
+      await app.signIn(ANNA);
+      const connect = cut(server);
+      await app.save(1);
+      expect(() => app.end()).toThrow(Killed);
+      connect();
+    } else expect(() => app.end()).toThrow(Killed);
+    phone.keys.delete('member.current');
+    if (isHisLeft) {
+      clock.set(clock.now().getTime() + DAY);
+      server.checkIn = (one) =>
+        one.memberId === BINA ? [422, 'invalid_request'] : census.answer(one);
+      const first = await openSendingApp({ phone, server, clock, checkin });
+      expect(server.checkins.at(-1)?.on).toBe(HIS_CREDENTIAL);
+      expect(() => first.end()).toThrow(Killed);
+      server.checkIn = census.answer;
+    }
+    server.checkins.length = server.requests.length = 0;
+    const open = () => openSendingApp({ phone, server, clock, checkin });
+    return { phone, open };
+  }
+  const askedOn = ({ server }: Signing) => server.checkins.map((one) => one.on);
+
+  it('follow a restore at once that the check-in of either has heard of', async () => {
+    const signing = signingServer();
+    const { phone, open } = await openForNobody(signing, { isHisLeft: true });
+    lostAll(signing);
+    await open();
+    // Hers was passed over at first, and then his had heard that the ledger is a newer one.
+    expect(askedOn(signing).slice(0, 2)).toEqual([HIS_CREDENTIAL, HER_CREDENTIAL]);
+    expect(on(signing.server).sort()).toEqual([HER_CREDENTIAL, HIS_CREDENTIAL]);
+    expect(signing.server.stored.size).toBe(2);
+    expect(await statesOf(phone, ANNA)).toEqual(['held']);
+  });
+
+  it('are asked about again on the same day where one file is behind the other', async () => {
+    const signing = signingServer();
+    const { server, census } = signing;
+    const { phone, open } = await openForNobody(signing, { isHisLeft: true });
+    lostAll(signing);
+    // The one about her fails, after his has heard of the restore.
+    server.checkIn = (one) =>
+      one.memberId === ANNA ? [422, 'invalid_request'] : census.answer(one);
+    const app = await open();
+    expect(() => app.end()).toThrow(Killed);
+    expect(await statesOf(phone, ANNA)).toEqual(['received']);
+    server.checkIn = census.answer;
+    server.checkins.length = 0;
+    await open();
+    expect(new Set(askedOn(signing))).toEqual(new Set([HER_CREDENTIAL]));
+    expect(await statesOf(phone, ANNA)).toEqual(['held']);
+    expect(server.stored.size).toBe(2);
+  });
+
+  it('are both asked about once more on a day on which a receipt tells of a newer ledger', async () => {
+    const signing = signingServer();
+    const { phone, open } = await openForNobody(signing, { isWaiting: true });
+    lostAll(signing);
+    await open();
+    expect(askedOn(signing).sort()).toEqual([HER_CREDENTIAL, HIS_CREDENTIAL]);
+    // The one that waited, and the two that the server had lost.
+    expect(signing.server.stored.size).toBe(3);
+    expect(await statesOf(phone, ANNA)).toEqual(['held', 'held']);
+  });
+
+  it('are asked about by nobody where neither file is behind the other, and both were heard', async () => {
+    const signing = signingServer();
+    const { open } = await openForNobody(signing);
+    await open();
+    expect(askedOn(signing)).toEqual([]);
+  });
 });
 
 it('restore-after-sign-out: they go again by the daily check-in of a phone that nobody opens any more', async () => {

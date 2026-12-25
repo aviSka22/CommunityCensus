@@ -152,8 +152,11 @@ function cutCheckins(server: FakeServer): void {
   };
 }
 
-/** Anna has used the phone before Bina, who is signed in now. Each has a household here. */
-async function shared({ isWaiting = false } = {}) {
+/**
+ * Anna has used the phone before Bina, who is signed in now. Each has a household here. The server
+ * has answered for both today, unless `isNextDay` says that this was yesterday.
+ */
+async function shared({ isWaiting = false, isNextDay = false } = {}) {
   const parts = await ofAnna();
   const { server, app } = parts;
   const connect = isWaiting ? cut(server) : () => undefined;
@@ -161,6 +164,7 @@ async function shared({ isWaiting = false } = {}) {
   await app.signIn(BINA);
   const binas = await app.save(1);
   connect();
+  if (isNextDay) parts.clock.set(parts.clock.now().getTime() + 24 * HOUR);
   server.checkins.length = 0;
   return { ...parts, annas, binas };
 }
@@ -220,7 +224,7 @@ describe('checkin-contents: the report of a member', () => {
 
 describe('two members of one phone', () => {
   it('have one request each, after the households of both, and each on their own', async () => {
-    const { server, app } = await shared({ isWaiting: true });
+    const { server, app } = await shared({ isWaiting: true, isNextDay: true });
     const seen = requestsTo(server);
     await app.triggers.syncNow();
     expect(seen).toEqual([
@@ -237,24 +241,46 @@ describe('two members of one phone', () => {
     expect(hers?.held_listed).toEqual([]);
   });
 
-  it('are asked about where nobody is signed in too, at the same moments', async () => {
+  it('are asked about where nobody is signed in too, each once a day', async () => {
     const { phone, server, clock, app } = await shared();
     end(app);
     phone.keys.delete('member.current');
+    // Both were heard today.
     const next = await openSendingApp({ phone, server, clock, checkin });
+    expect(asked(server)).toEqual([]);
+    const comesBack = async () => {
+      await next.leave();
+      await next.pass(6 * MINUTE);
+      await next.toFront();
+    };
+    await next.pass(24 * HOUR);
+    for (let times = 0; times < 5; times += 1) await comesBack();
     expect(asked(server)).toEqual([HER_CREDENTIAL, HIS_CREDENTIAL]);
-    await next.leave();
-    await next.toFront();
-    expect(server.checkins).toHaveLength(2);
-    await next.leave();
-    await next.pass(6 * MINUTE);
-    await next.toFront();
-    expect(server.checkins).toHaveLength(4);
     await next.leave();
     expect(await wake(next, server)).toEqual([]);
     await next.pass(24 * HOUR);
     expect(await wake(next, server)).toEqual([HER_CREDENTIAL, HIS_CREDENTIAL]);
     expect(await wake(next, server)).toEqual([]);
+  });
+
+  it('are asked about: he each time that he is back, and she once a day', async () => {
+    const { server, app } = await shared();
+    const comesBack = async (times: number) => {
+      server.checkins.length = 0;
+      for (let left = times; left > 0; left -= 1) {
+        await app.leave();
+        await app.pass(6 * MINUTE);
+        await app.toFront();
+      }
+      return asked(server);
+    };
+    expect(await comesBack(3)).toEqual([HIS, HIS, HIS]);
+    await app.pass(24 * HOUR);
+    expect(await comesBack(3)).toEqual([HIS, HER_CREDENTIAL, HIS, HIS]);
+    server.checkins.length = 0;
+    // Not at Sync now either, which says what has become of his.
+    await app.triggers.syncNow();
+    expect(asked(server)).toEqual([HIS]);
   });
 
   it('are each asked about once a day in the background', async () => {
@@ -296,7 +322,7 @@ describe('two members of one phone', () => {
   ])('hold each other back in nothing: where %s, hers goes', async (_what, spoil) => {
     const { phone, server, clock, app } = await shared();
     const before = await statusOf(phone);
-    await app.pass(HOUR);
+    await app.pass(24 * HOUR);
     spoil(phone, server);
     await app.triggers.syncNow();
     expect(asked(server).at(-1)).toBe(HER_CREDENTIAL);
@@ -312,14 +338,14 @@ describe('two members of one phone', () => {
     ['is down', (server) => void (server.checkIn = () => [503, 'try_later'])],
     ['is not the one that answers', (server) => void (server.checkIn = () => ({ ok: true }))],
   ])('are not both asked about where the server %s: one request tells it', async (_how, spoil) => {
-    const { server, app } = await shared();
+    const { server, app } = await shared({ isNextDay: true });
     spoil(server);
     await app.triggers.syncNow();
     expect(asked(server)).toEqual([HIS]);
   });
 
   it('have no file open while the server is asked about them, but his in which he is at work', async () => {
-    const { phone, server, app } = await shared();
+    const { phone, server, app } = await shared({ isNextDay: true });
     const open = new Set<string>();
     phone.disk.fault = (step) => {
       const [name = '', what] = step.split(': ');
@@ -335,7 +361,7 @@ describe('two members of one phone', () => {
   });
 
   it('wait for no answer: she signs in while she is asked about, and has her file at once', async () => {
-    const { server, app, annas } = await shared();
+    const { server, app, annas } = await shared({ isNextDay: true });
     const ended: AbortSignal[] = [];
     server.arriving = (signal) => {
       if (asked(server).at(-1) !== HER_CREDENTIAL || ended.length > 0) return undefined;
@@ -348,7 +374,8 @@ describe('two members of one phone', () => {
     expect(ended[0]?.aborted).toBe(true);
     expect((await app.records().listRecords()).map(({ id }) => id)).toEqual(annas);
     await run;
-    expect(asked(server)).toEqual([HIS, HER_CREDENTIAL, HERS, HIS_CREDENTIAL]);
+    // The server has just answered for him, so there is nothing to ask for his sake.
+    expect(asked(server)).toEqual([HIS, HER_CREDENTIAL, HERS]);
   });
 });
 
@@ -488,7 +515,7 @@ describe('status-list: the later words of the server', () => {
   });
 
   it('are told to no one on the credential, whose file stays as it is', async () => {
-    const { phone, server, app, annas } = await shared();
+    const { phone, server, app, annas } = await shared({ isNextDay: true });
     census.say(ANNA, annas[0] ?? '', 'returned', 'incomplete');
     const before = await rowsFor(phone, 'record');
     await app.triggers.syncNow();
