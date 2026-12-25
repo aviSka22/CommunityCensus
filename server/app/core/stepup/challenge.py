@@ -14,8 +14,8 @@ from app.core.settings import ConfigTable
 
 NONCE_BYTES = 32
 
-# The lock makes two requests of one phone wait for each other, so that the limit is exact. A session
-# that ended while its request was on the way gets none: it would count for the next one.
+# The lock makes two requests of one phone wait for each other, so that the limit is exact.
+# A session that ended while its request was on the way gets none: it would count for the next one.
 _PHONE = text("""
     SELECT d.step_up_secret IS NOT NULL AND s.ended_at IS NULL
     FROM session s JOIN device d ON d.id = s.device_id
