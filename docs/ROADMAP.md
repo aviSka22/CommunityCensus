@@ -90,7 +90,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | IMPLEMENTED | S13, S14 |
 | [S16](stages/S16-full-sync-engine.md) | The full sync engine | IMPLEMENTED | S09, S12, S13 |
 | [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | IN PROGRESS | S03, S10, S13, S14, S15, S16 |
-| [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | PLANNED | S13, S16, S17 |
+| [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | IN PROGRESS | S13, S16, S17 |
 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | App lock, step-up proof, guarded sign-out and nudges | PLANNED | S18 |
 | [S20](stages/S20-practice-mode.md) | Practice mode | PLANNED | S13, S15, S18, S19 |
 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | Upgrade safety, low-cost phone speed and Phase 2 acceptance | PLANNED | S14, S15, S19, S20 |
