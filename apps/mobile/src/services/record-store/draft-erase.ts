@@ -3,7 +3,7 @@ import type { Sha256 } from '@/storage/ports';
 
 import { contentOf } from './content';
 import { countDeclined, tallyIn } from './declined-tally';
-import { draftIn, eraseEveryWord, WITH_POSITION } from './draft-rows';
+import { draftIn, draftsIn, eraseEveryWord, WITH_POSITION } from './draft-rows';
 import { eraseKey } from './household-keys';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
@@ -60,6 +60,21 @@ export const isUntouched = ({
   atHome === null &&
   place === null &&
   consentAt === null;
+
+/**
+ * The app can be ended while a member only looks into a saved household. Nobody has left that
+ * change, and nothing would send its household until somebody finds it among the drafts. So it goes
+ * at the next start, before any form stands on it. One that cannot go stays, as it was.
+ */
+export async function takeBackEmptyChanges(
+  { member }: Pick<StoreTools, 'member'>,
+  { eraseEmptyChange }: Pick<Erasing, 'eraseEmptyChange'>,
+): Promise<void> {
+  const drafts = await draftsIn(member.database).catch((): readonly Draft[] => []);
+  for (const { recordId, baseRev } of drafts) {
+    if (baseRev > 0) await eraseEmptyChange(recordId).catch(() => undefined);
+  }
+}
 
 export function createErasing({ member, now, write, tell }: StoreTools, sha256: Sha256): Erasing {
   /** A file that could not be changed yet holds no count. The family's wish does not wait for it. */

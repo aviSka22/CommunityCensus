@@ -26,11 +26,16 @@ function isSame(one: Told, other: Told): boolean {
 const given = (answers: Answers): Answers =>
   Object.fromEntries(Object.entries(answers).filter(([, answer]) => !isNothing(answer)));
 
-/** The name of the head stands with the household in one of the two, and on the head in the other. */
+/**
+ * The name of the head stands with the household, on the head, or in both places. Another one in
+ * either of them is a change, though the form writes it on the head alone.
+ */
 function told(content: DraftContent) {
-  const { [CORE.headName]: _held, ...answers } = content.answers;
+  const { [CORE.headName]: held = null, ...answers } = content.answers;
+  const head = headNameIn(content);
   return {
-    head: headNameIn(content),
+    head,
+    named: headNameIn({ answers: { [CORE.headName]: held }, persons: [] }) ?? head,
     answers: given(answers),
     persons: content.persons.map((person) => ({ id: person.id, answers: given(person.answers) })),
   };

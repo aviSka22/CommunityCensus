@@ -47,6 +47,12 @@ export async function openStoreOn(
   return { index, member, store };
 }
 
+/** The file of a member alone, as it was left: no store has stood on it since. */
+export async function openFileOn(phone: PhoneFolder, memberId = ANNA): Promise<OpenMember> {
+  const { members } = await phone.start(STEPS);
+  return mustBeOpen(await members.open(memberId));
+}
+
 export interface SyntheticHousehold {
   readonly mobile: string;
   readonly members: readonly {

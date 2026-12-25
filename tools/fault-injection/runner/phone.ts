@@ -443,8 +443,11 @@ export class TestPhone {
     assert.equal(await store.getDraft(recordId), null, `the change of ${recordId} is still open`);
   }
 
-  /** The Save of a form as it stands, with these answers in the place of its own. */
-  saveForm({ recordId, ...said }: Draft, answers: Answers = {}): Promise<Saved> {
+  /** The Save of a form as it stands, once these answers are written in it, as the form does it. */
+  async saveForm({ recordId, ...said }: Draft, answers: Answers = {}): Promise<Saved> {
+    for (const [code, answer] of Object.entries(answers)) {
+      await this.app.store.putAnswer(recordId, null, code, answer);
+    }
     const atHome = said.atHome ?? 'yes';
     // As the first Save had it: nobody looks a second time (S15).
     const where = finalLocation({ atHome, location: said.location });
