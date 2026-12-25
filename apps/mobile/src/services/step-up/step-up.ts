@@ -121,8 +121,11 @@ export function createStepUp(parts: StepUpParts): StepUp {
   const read = (memberId: string) => inTime(entries().readOf('step-up', memberId));
   const write = (memberId: string, entry: StepUpEntry) =>
     inTime(entries().writeOf('step-up', memberId, entry));
-  /** Not where a sign-in has brought another secret meanwhile. */
-  const mark = (memberId: string, { repeatKey }: StepUpEntry, standing: StepUpEntry['standing']) =>
+  /**
+   * The key under which a secret goes to the server is its name here. Another name now means that a
+   * sign-in has brought another secret meanwhile, and that one is left alone.
+   */
+  const mark = (memberId: string, repeatKey: string, standing: StepUpEntry['standing']) =>
     writeInTurn(async () => {
       const now = await read(memberId);
       if (now?.repeatKey === repeatKey) await write(memberId, { ...now, standing });
@@ -146,7 +149,7 @@ export function createStepUp(parts: StepUpParts): StepUp {
           // The ten minutes are over. It would be refused the same way each time.
           standing = 'useless';
         }
-        await mark(memberId, entry, standing);
+        await mark(memberId, entry.repeatKey, standing);
       }
       settled = memberId;
     });
@@ -199,9 +202,9 @@ export function createStepUp(parts: StepUpParts): StepUp {
     };
   }
 
-  /** The server has another secret than the one that was used, or none. A newer one may be good. */
-  async function signInFirst(memberId: string, used: StepUpEntry | null): Promise<never> {
-    if (used !== null) await mark(memberId, used, 'useless');
+  /** The server has another secret than the one of this name, or none. A newer one may be good. */
+  async function signInFirst(memberId: string, used: string | undefined): Promise<never> {
+    if (used !== undefined) await mark(memberId, used, 'useless');
     throw new SignInFirst();
   }
 
@@ -235,8 +238,9 @@ export function createStepUp(parts: StepUpParts): StepUp {
         async send() {
           if (lock.unlocks() > before) unlockedAt = clock.elapsed();
           if (memberId === null || !isFresh()) throw new NotUnlocked();
-          // A key store that is silent for a moment stops no request that is only sent once more.
-          const used = await read(memberId).catch(() => null);
+          // Its name alone: the secret stays in the key store until a proof is made. A key store that
+          // is silent for a moment stops no request that is only sent once more.
+          const used = (await read(memberId).catch(() => null))?.repeatKey;
           for (let isAgain = false; ; isAgain = true) {
             const isNew = act.proof === null;
             try {
