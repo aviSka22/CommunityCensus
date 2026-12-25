@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/step-up-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register Step Up Secret
+         * @description Keep the secret of this phone, or its next one. Only just after a sign-in with a code.
+         */
+        put: operations["register_step_up_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/forms": {
         parameters: {
             query?: never;
@@ -218,6 +238,46 @@ export interface paths {
          * @description New tokens. The access token may have expired, so the refresh token says who asks.
          */
         post: operations["refresh_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/step-up/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Challenge Step Up
+         * @description A challenge for one confirmation. A repeat gets the same one.
+         */
+        post: operations["challenge_step_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/step-up/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe Step Up
+         * @description Ask for a proof and do nothing with it. For tests; live does not have it.
+         */
+        post: operations["probe_step_up"];
         delete?: never;
         options?: never;
         head?: never;
@@ -505,6 +565,7 @@ export interface components {
              * @example bad_limit
              * @example bad_marker
              * @example bad_number
+             * @example bad_secret
              * @example code_exhausted
              * @example code_expired
              * @example code_used
@@ -530,7 +591,14 @@ export interface components {
              * @example repeat_key_reused
              * @example session_expired
              * @example sign_in_required
+             * @example step_up_expired
+             * @example step_up_invalid
+             * @example step_up_not_registered
+             * @example step_up_replayed
+             * @example step_up_required
+             * @example step_up_reregister_refused
              * @example too_large
+             * @example too_many_challenges
              * @example try_later
              */
             code: string;
@@ -1013,6 +1081,14 @@ export interface components {
             version: number;
         };
         /**
+         * ProbeAnswer
+         * @description The proof was good.
+         */
+        ProbeAnswer: {
+            /** Ok */
+            ok: boolean;
+        };
+        /**
          * ReadyAnswer
          * @description The server can do its work.
          */
@@ -1380,6 +1456,51 @@ export interface components {
             epoch: number;
             /** Ledger No */
             ledger_no: number;
+        };
+        /**
+         * StepUpChallenge
+         * @description To be answered once, and soon.
+         */
+        StepUpChallenge: {
+            /**
+             * Challenge Id
+             * Format: uuid
+             */
+            challenge_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description By the clock of the server
+             */
+            expires_at: string;
+            /**
+             * Nonce
+             * @description 32 bytes in base64
+             */
+            nonce: string;
+        };
+        /**
+         * StepUpRegistered
+         * @description This phone can confirm from now on.
+         */
+        StepUpRegistered: {
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+        };
+        /**
+         * StepUpSecret
+         * @description What the phone keeps where only an unlock reaches it.
+         */
+        StepUpSecret: {
+            /**
+             * Secret
+             * Format: password
+             * @description 32 random bytes, in base64
+             */
+            secret: string;
         };
         /**
          * StoreEvent
@@ -1796,6 +1917,106 @@ export interface operations {
                 };
             };
             /** @description The key was used for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_step_up_secret: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpSecret"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRegistered"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It is too long since the sign-in, or the key was used for another */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2324,6 +2545,215 @@ export interface operations {
             };
             /** @description Switched off, locked, or signed in on another phone */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    challenge_step_up: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpChallenge"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This phone has registered no secret, or the key was used for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The limit of an hour is reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    probe_step_up: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
+                /** @description The ID of a challenge that this phone has not answered yet */
+                "X-Step-Up-Challenge": string;
+                /** @description The phone's answer to it, for this request only: data/reference/step-up/ */
+                "X-Step-Up-Proof": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeAnswer"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this, or the proof is missing or not good */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key was used for another */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
