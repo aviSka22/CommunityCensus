@@ -239,17 +239,22 @@ export function createAppLock(parts: AppLockParts): AppLock {
     return () => open(unlock);
   }
 
-  /** The member is who they say. The sign-in waits for this, and nothing here can fail it. */
+  /**
+   * The member is who they say. The sign-in waits for this, and nothing here can fail it, nor hold
+   * it up for long: what comes before it in the row can wait for a phone that never answers.
+   */
   const signedIn = ({ memberId }: SignedIn): Promise<void> =>
-    inTurn(async () => {
-      const entry = await read(memberId);
-      if (entry !== null) {
-        const isForgotten =
-          entry.isForgotten || forgetting === memberId || entry.wrongTries >= LAST_TRY;
-        await write(memberId, { ...entry, wrongTries: 0, isForgotten });
-      }
-      forgetting = null;
-    }).catch(() => undefined);
+    inTime(
+      inTurn(async () => {
+        const entry = await read(memberId);
+        if (entry !== null) {
+          const isForgotten =
+            entry.isForgotten || forgetting === memberId || entry.wrongTries >= LAST_TRY;
+          await write(memberId, { ...entry, wrongTries: 0, isForgotten });
+        }
+        forgetting = null;
+      }),
+    ).catch(() => undefined);
 
   async function ask(question: PhoneQuestion): Promise<PhoneAnswer> {
     const memberId = who();

@@ -387,6 +387,22 @@ describe('a sign-in with a code', () => {
   });
 });
 
+it('no sign-in waits for ever for a phone that does not say how long it has been on', async () => {
+  const { world, app } = await withPin();
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'performance'] });
+  world.clock.sinceBoot = () => new Promise(() => undefined);
+  void app.lock.checkPin('4071');
+  let isSignedIn = false;
+  void signIn(world, app, BELA, 'bela').then(() => (isSignedIn = true));
+  for (let second = 0; second < 20 && !isSignedIn; second += 1) {
+    jest.advanceTimersByTime(SECOND);
+    await settle();
+  }
+  jest.useRealTimers();
+  expect(isSignedIn).toBe(true);
+  expect(app.auth.state().memberId).toBe('bela');
+});
+
 describe('the phone that does not answer', () => {
   it('is never taken for one without a PIN, and loses neither the PIN nor the count', async () => {
     const { world, app } = await withPin();

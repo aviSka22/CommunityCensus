@@ -32,7 +32,8 @@ export class FakePhoneLock implements PhoneLock {
 export class LockTestClock extends TestClock implements LockClock {
   #bootedAt = -60 * 60 * 1000;
 
-  readonly sinceBoot = () => Promise.resolve(this.elapsed() - this.#bootedAt);
+  /** Set to have the phone say nothing. */
+  sinceBoot = () => Promise.resolve(this.elapsed() - this.#bootedAt);
   /** The phone was started anew, so many milliseconds ago. */
   restart(ago = 20_000): void {
     this.#bootedAt = this.elapsed() - ago;
