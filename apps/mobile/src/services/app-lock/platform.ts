@@ -10,6 +10,8 @@ import { Platform } from 'react-native';
 
 import { phoneClock } from '@/services/sync/adapters/clock';
 
+import { sinceProcessStart } from '../../../modules/process-start';
+
 import type { LockClock, PhoneLock } from './app-lock';
 
 /** The member closed the question or did not answer it, or the phone put something before it. */
@@ -37,4 +39,12 @@ export const phoneLock: PhoneLock = {
   },
 };
 
-export const lockClock: LockClock = { ...phoneClock, sinceBoot: getUptimeAsync };
+/**
+ * The time of the engine stands still while an Android phone sleeps. After an hour of that, whoever
+ * sets the clock of the phone back would find the places open. This one goes on.
+ */
+const elapsed = (): number =>
+  (Platform.OS === 'android' ? sinceProcessStart() : null) ?? phoneClock.elapsed();
+
+/** Also for a risky action, whose unlock counts for two minutes. */
+export const lockClock: LockClock = { ...phoneClock, elapsed, sinceBoot: getUptimeAsync };
