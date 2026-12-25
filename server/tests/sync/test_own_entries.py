@@ -61,6 +61,23 @@ def test_120_households_come_in_three_pages(sync_world: SyncWorld) -> None:
     assert {item["record_id"] for item in elsewhere["items"]} < set(foreign)
 
 
+def test_what_arrives_between_two_pages_moves_no_other_household(sync_world: SyncWorld) -> None:
+    """An old phone sends what it saved long ago, while the list is read on a new one."""
+    phone = sync_world.senders[0]
+    before = store(phone, [f"2027-03-0{day}T06:00:00Z" for day in range(1, 9)])
+    first = ask(sync_world, phone, limit=3)
+    # Newer than all of them, among those that were told, right beside the cursor, and behind it.
+    times = ["2027-03-09T06:00:00Z", "2027-03-07T12:00:00Z", "2027-03-06T06:00:01Z"]
+    _newest, _among, _beside, behind = store(phone, [*times, "2027-03-04T12:00:00Z"])
+    rest = ask(sync_world, phone, limit=100, cursor=first["next_cursor"])
+    told = [item["record_id"] for item in first["items"] + rest["items"]]
+    # Of those that came meanwhile only the one that lies ahead is told. All others stand once.
+    assert told == [*reversed(before[4:]), behind, *reversed(before[:4])]
+    assert (first["total"], rest["total"], rest["next_cursor"]) == (8, 12, None)
+    # Whoever asks anew is told of all of them.
+    assert len(ask(sync_world, phone, limit=100)["items"]) == 12
+
+
 def test_what_is_told_of_a_household(sync_world: SyncWorld) -> None:
     """The date is that of India, where the evening of one day is the next one."""
     phone = sync_world.senders[0]

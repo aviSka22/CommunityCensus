@@ -1,8 +1,10 @@
 """The member's language: the one route that changes it after the sign-in (S18, A11)."""
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx2
+import psycopg
 import pytest
 
 from tests.conftest import ErrorBodyCheck
@@ -81,6 +83,25 @@ def test_a_repeat_with_the_same_key_gets_the_first_answer(sync_world: SyncWorld)
     assert (again.status_code, again.content) == (200, first.content)
     language, entries = kept(sync_world, phone)
     assert (language, len(entries)) == ("kn", 2)
+
+
+def test_two_choices_at_one_moment_are_one_change(sync_world: SyncWorld) -> None:
+    """The one that comes second waits for the first, and finds the language that it wants."""
+    phone = sync_world.senders[0]
+    member_id = phone.phone.member_id
+    waits = (
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE wait_event_type = 'Lock' AND datname = current_database()"
+    )
+    with psycopg.connect(sync_world.database.admin) as other, ThreadPoolExecutor(1) as pool:
+        other.execute("UPDATE member SET language = 'en' WHERE id = %s", [member_id])
+        second = pool.submit(choose, sync_world, phone, {"language": "en"})
+        while sync_world.one(waits) == (0,):
+            assert not second.done()
+        other.commit()
+        answer = second.result()
+    assert (answer.status_code, answer.json()) == (200, {"language": "en"})
+    assert kept(sync_world, phone) == ("en", [])
 
 
 @pytest.mark.parametrize(
