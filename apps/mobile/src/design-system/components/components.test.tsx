@@ -306,9 +306,12 @@ describe('fields', () => {
     await renderIn({}, <Pad />);
     for (const digit of ['7', '0', '9']) await userEvent.press(screen.getByTestId(`pin-${digit}`));
     expect(screen.getByText('2 of 2 digits entered')).toBeOnTheScreen();
+    // Each stands on its key and nowhere else, and nobody who listens is told of them.
+    for (const digit of ['7', '0']) expect(screen.getAllByText(digit)).toHaveLength(1);
+    expect(screen.queryAllByText(/70/)).toHaveLength(0);
+    expect(screen.queryAllByLabelText(/70/)).toHaveLength(0);
     await userEvent.press(screen.getByTestId('pin-erase'));
     expect(screen.getByText('1 of 2 digits entered')).toBeOnTheScreen();
-    expect(screen.queryAllByText('70')).toHaveLength(0);
   });
 });
 

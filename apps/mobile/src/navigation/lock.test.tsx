@@ -505,8 +505,13 @@ describe('what the lock never stands before', () => {
   /** The pages of the form, up to Review, with a synthetic family in it. */
   const fill = (number: number) =>
     act(() => fillForm(running.collection, running.places, givenHousehold(number)));
-  async function addHousehold(number: number) {
+  /** The form takes its time to open, and takes no answer before. */
+  async function openForm() {
     await press('add-household');
+    await until(() => ['form', 'choose'].includes(running.collection.state().stage));
+  }
+  async function addHousehold(number: number) {
+    await openForm();
     await fill(number);
     await press('save');
     await settle();
@@ -529,7 +534,7 @@ describe('what the lock never stands before', () => {
       for (const number of [0, 1]) await addHousehold(number);
 
       // One is left at the household questions, and gone on with after 20 minutes.
-      await press('add-household');
+      await openForm();
       await act(() =>
         fillForm(running.collection, running.places, givenHousehold(2), { until: 'household' }),
       );
@@ -540,7 +545,7 @@ describe('what the lock never stands before', () => {
       expect(screen.getByTestId('step-household')).toBeOnTheScreen();
       await act(() => running.collection.close());
       await settle();
-      await press('add-household');
+      await openForm();
       expect(screen.getByTestId('drafts')).toBeOnTheScreen();
       await press('resume-1');
       await fill(2);
@@ -552,6 +557,19 @@ describe('what the lock never stands before', () => {
       expect(screen.queryByTestId('set-pin')).toBeNull();
     },
   );
+
+  it.each([
+    ...['/', '/entries', '/announcements', '/sync-details', '/settings', '/settings/app-lock'],
+    ...['/settings/language', '/settings/theme-text-size', '/update'],
+  ])('the page at %s, which shows no saved household', async (address) => {
+    const phone = await annasPhone();
+    phone.ownLock.answer = () => Promise.resolve('left');
+    await openAt(phone, address);
+    expect(running.lock.isOpen()).toBe(false);
+    expect(phone.ownLock.asked).toEqual([]);
+    expect(screen.queryByTestId('unlock-page')).toBeNull();
+    expect(screen.queryByTestId('unlock')).toBeNull();
+  });
 
   it.each([
     ['while Unlock asks for the PIN', 0],
@@ -622,6 +640,17 @@ describe('App lock in Settings', () => {
     expect(screen.getByTestId('lock-by-pin')).toBeOnTheScreen();
     expect(await running.lock.checkPin('2580')).toBe('right');
   });
+});
+
+it('no PIN is chosen after ten wrong tries before the sign-in with a code', async () => {
+  const phone = await phoneWithPin();
+  await openAt(phone, '/settings');
+  await tryWrong(10);
+  await go('/settings/pin');
+  await settle();
+  expect(screen.queryByTestId('set-pin')).toBeNull();
+  expect(pad()).toBeNull();
+  expect(screen.getByTestId('sign-in-with-code')).toBeOnTheScreen();
 });
 
 it('no PIN stands in any file, any entry of the key store or any line of the log', async () => {

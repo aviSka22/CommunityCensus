@@ -33,6 +33,11 @@ it.each([
   expect(await phoneLock.isSet()).toBe(isSet);
 });
 
+it('is not taken for one without a lock where it does not say', async () => {
+  level.mockRejectedValue(new Error('synthetic'));
+  await expect(phoneLock.isSet()).rejects.toThrow('synthetic');
+});
+
 it('asks for whichever the phone takes, in the words of the member', async () => {
   authenticate.mockResolvedValue({ success: true });
   expect(await phoneLock.ask(QUESTION)).toBe('right');
