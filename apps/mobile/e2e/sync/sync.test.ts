@@ -98,10 +98,12 @@ describe('whether every household is accounted for', () => {
     saved: 25,
     received: 35,
     held: 0,
+    secured: 0,
+    trimmed: 0,
     verified: '60 of 60',
     drafts: 'none',
   };
-  const held: Held = { stored: 47, held: 0, problems: [] };
+  const held: Held = { stored: 47, held: 0, problems: [], last: 59 };
   const both = (phone: Partial<OnPhone> = {}, server: Partial<Held> = {}): Both => ({
     phone: { ...right, ...phone },
     server: { ...held, ...server },
@@ -114,6 +116,8 @@ describe('whether every household is accounted for', () => {
       'check records-saved 25',
       'check records-received 35',
       'check records-held 0',
+      'check records-secured 0',
+      'check records-trimmed 0',
       'check records-verified 60 of 60',
       'check timings-open 300 ms',
     ].map((line) => line.split(' '));
@@ -128,6 +132,16 @@ describe('whether every household is accounted for', () => {
     // Seven were there before this phone began.
     expect(() => mustAccountFor(60, 7, both())).not.toThrow();
     expect(() => mustAccountFor(60, 12, both())).not.toThrow();
+  });
+
+  it('holds for those that are safe elsewhere, and of which only the summary is left', () => {
+    const phone = { received: 5, secured: 10, trimmed: 20, verified: '40 of 40' };
+    expect(() => mustAccountFor(60, 0, both(phone))).not.toThrow();
+    const lost = { ...phone, verified: '39 of 40' };
+    expect(() => mustAccountFor(60, 0, both(lost))).toThrow('39 of 40 have the bytes that were');
+    const kept = { ...phone, verified: '60 of 60' };
+    expect(() => mustAccountFor(60, 0, both(kept))).toThrow('60 of 60 have the bytes that were');
+    expect(() => mustAccountFor(60, 13, both(phone))).toThrow('35 received on the phone, 34 on');
   });
 
   it.each<[string, Partial<OnPhone>, Partial<Held>, number]>([

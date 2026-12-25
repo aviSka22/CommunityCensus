@@ -14,6 +14,8 @@ export interface Held {
   readonly held: number;
   /** Whatever stands there twice, or not as it was signed for. */
   readonly problems: readonly string[];
+  /** The number of the last entry in its ledger. */
+  readonly last: number;
 }
 
 export type Server = ReturnType<typeof askServer>;
@@ -22,6 +24,14 @@ export function askServer(folder: string) {
   const members = readFileSync(path.join(folder, 'members'), 'utf8').trim().split('\n');
   const asked = spawn(JOB_SERVER, ['ask', folder], { stdio: ['pipe', 'pipe', 'inherit'] });
   const answers = createInterface({ input: asked.stdout })[Symbol.asyncIterator]();
+  async function holds(): Promise<Held> {
+    asked.stdin.write('{"ask": "whole"}\n');
+    const { value } = (await answers.next()) as { value: string | undefined };
+    if (value === undefined) throw new Error('the job server does not answer');
+    return JSON.parse(value) as Held;
+  }
+  const tell = (command: string, value: number) =>
+    execFileSync(JOB_SERVER, [command, folder, `${value}`], { stdio: 'inherit' });
   return {
     /** How many there are to sign in. */
     members: members.length,
@@ -35,12 +45,13 @@ export function askServer(folder: string) {
     code: (member: number) =>
       execFileSync(JOB_SERVER, ['code', folder, `${member}`], { encoding: 'utf8' }).trim(),
 
-    async holds(): Promise<Held> {
-      asked.stdin.write('{"ask": "whole"}\n');
-      const { value } = (await answers.next()) as { value: string | undefined };
-      if (value === undefined) throw new Error('the job server does not answer');
-      return JSON.parse(value) as Held;
+    holds,
+    /** From the next check-in on each phone hears that all that is stored now is in a copy (S17). */
+    async secure(): Promise<void> {
+      tell('secured', (await holds()).last);
     },
+    /** So many days ahead is the clock that a phone hears at each check-in. 0 is the right time. */
+    setAhead: (days: number): void => void tell('ahead', days),
     stop: () => void asked.stdin.end(),
   };
 }

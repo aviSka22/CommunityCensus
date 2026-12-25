@@ -20,7 +20,11 @@ export interface Moments {
   heard(trigger: Trigger): void;
   /** The app has been left. */
   left(at: string): void;
-  come(moment: CheckinMoment): void;
+  /**
+   * A receipt has told of a newer ledger. This stands in the place of any other moment that has come,
+   * because it alone is one for everybody who has a file on the phone (PA-68).
+   */
+  newerLedger(): void;
   /** From the background, once a day, and only while no household waits. */
   comeDaily(lastCheckinAt: string | undefined): void;
   due(): CheckinMoment | null;
@@ -50,8 +54,8 @@ export function createMoments(now: () => number, leftAt: string | undefined): Mo
     left(at) {
       away = { since: at };
     },
-    come(moment) {
-      due ??= moment;
+    newerLedger() {
+      due = 'newer_epoch';
     },
     comeDaily(lastCheckinAt) {
       if (lastCheckinAt !== undefined && dayInIndia(lastCheckinAt) === dayInIndia(now())) return;

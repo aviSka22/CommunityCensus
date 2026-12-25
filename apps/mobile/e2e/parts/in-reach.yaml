@@ -6,7 +6,9 @@
 # iPhone also tells where the two scroll bars of a page lie, and these end where the page ends: a
 # thing above the one that lies along the bottom, and below the one at the side, is in reach. Otherwise
 # the page moves, slowly, by about 250 points: less than there is between the two bars, so that the
-# thing never goes from behind one of them to behind the other.
+# thing never goes from behind one of them to behind the other. On a page without a bar at the bottom
+# the scroll bar at the side begins 28 points lower than the page. What stands just there is moved
+# without need, or not at all where the page is at its beginning, and is in reach all the same.
 #
 # FROM is a thing above it and below all others of the same name, or .* where it has a name of its
 # own. Maestro compares nothing outside of what `childOf` names, so that cannot stand here.

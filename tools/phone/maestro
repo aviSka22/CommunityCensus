@@ -14,6 +14,8 @@ helper is put on an Android phone before the first start (maestro_helper.py), an
 It would also go on running there, and as long as it does nothing else can read the screen: so it is
 stopped after every run.
 Before every run the app is also allowed to read the location: Maestro fails to do so on Android 7.
+On an iPhone the first tap that a Maestro makes is lost now and then, so every run on a Mac begins
+with one that meets nothing (FIRST_TAP).
 A flow that has begun has one limit, and a second try in no case. The summary of a job counts what
 hung, and how often a choice on an iPhone was tapped again, because the app had not taken the first
 tap (form/taken.yaml).
@@ -22,6 +24,7 @@ MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SE
 MAESTRO_INSTALL_SECONDS and MAESTRO_FLOW_SECONDS set other limits.
 """
 
+import json
 import os
 import re
 import signal
@@ -48,6 +51,16 @@ START_SECONDS = float(os.environ.get("MAESTRO_START_SECONDS", "660" if ON_MAC el
 # The longest run enters twenty households through the real screens.
 FLOW_SECONDS = float(os.environ.get("MAESTRO_FLOW_SECONDS", "1800"))
 TIMED_OUT = 124
+# Three first taps on GitHub's Macs came to nothing, of about seventy: two on the box of the code
+# (S09), and one on a line of the gallery that stood in the open (6aaff70). This one is made before
+# the first flow. It falls beside everything that a page of the app holds, so it is no matter
+# whether it arrives, and no run fails by it.
+FIRST_TAP = """appId: ${APP_ID}
+---
+- tapOn:
+    point: '2%,50%'
+    optional: true
+"""
 CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
 # After a failure Maestro writes a line for each call that led to it. The first few tell enough.
 CALL = re.compile(r"\s+at \S+\(")
@@ -168,6 +181,22 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
             tell_of_taps(len(lost), [Path(word).name for word in command if word.endswith(".yaml")])
 
 
+def after_a_first_tap(given: tuple[str, ...], folder: Path) -> list[str]:
+    """The same names, and one flow in the place of all: the tap, and then each of them in turn. The
+    run stops at the first that fails. Its log has every step, also of several flows."""
+    names, flows = [], []
+    words = iter(given)
+    for word in words:
+        if word == "--env":
+            names += [word, next(words)]
+        else:
+            flows.append(Path(word).resolve())
+    run = folder / f"{'+'.join(flow.stem for flow in flows)}.yaml"
+    steps = (f"- runFlow: {json.dumps(str(flow))}\n" for flow in flows)
+    run.write_text(FIRST_TAP + "".join(steps), "utf-8")
+    return [*names, str(run)]
+
+
 def explain_failure(folder: Path, began: str, result: int) -> None:
     """At which step it failed. A run that hung has said already where it stood."""
     command: list[str | Path] = [HERE / "flow-failures", folder, began]
@@ -196,8 +225,9 @@ def main(out: str, *given: str) -> int:
         maestro_helper.allow_location(apps)
     # An iPhone simulator has never hung there, and is left as it is.
     keep_helper = [] if ON_MAC else ["--no-reinstall-driver"]
-    command = [program, "test", *keep_helper, "--debug-output", str(folder), *given]
-    with tempfile.TemporaryDirectory() as began:
+    with tempfile.TemporaryDirectory() as began, tempfile.TemporaryDirectory() as place:
+        words = after_a_first_tap(given, Path(place)) if ON_MAC else given
+        command = [program, "test", *keep_helper, "--debug-output", str(folder), *words]
         result, has_reached = once(command, folder)
         if result == TIMED_OUT and not has_reached:
             say("MAESTRO STARTED AGAIN: no step of a flow had run")

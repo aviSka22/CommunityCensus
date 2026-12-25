@@ -15,9 +15,20 @@ const port = Number(process.env.JOB_SERVER_PORT ?? 0);
 const fault = process.env.FAKE_FAULT ?? '';
 const stored = path.join(folder, 'stored');
 const running = path.join(folder, 'pid');
+/** The number of the last entry that is in a copy, and by how many days the clock is ahead. */
+const told = (what) => {
+  const file = path.join(folder, what);
+  return existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
+};
+const DAY = 24 * 60 * 60 * 1000;
+/** Of its ledger. The first household has the next one. */
+const BEFORE_ALL = 12;
 const MEMBERS = ['0900000011', '0900000022', '0900000033'];
 
-/** What comes on a session is a list of IDs. On a credential they are named, and held. */
+/**
+ * What comes on a session is a list of IDs. On a credential they are named, and held. `due` is a
+ * check-in, with the households of which the phone would let go.
+ */
 function serve() {
   const all = new Set();
   const held = new Set();
@@ -31,6 +42,7 @@ function serve() {
     phone.on('error', () => undefined);
     createInterface({ input: phone }).on('line', (line) => {
       const asked = JSON.parse(line);
+      if (asked.due !== undefined) return phone.write(`${JSON.stringify(checkIn(asked, all))}\n`);
       const ids = Array.isArray(asked) ? asked : (asked.ids ?? []);
       for (const id of fault === 'forgets one' ? ids.slice(1) : ids) {
         all.add(id);
@@ -41,6 +53,12 @@ function serve() {
     });
   }).listen(port, '127.0.0.1');
 }
+
+const checkIn = ({ due }, all) => ({
+  inCopy: [...all].slice(0, Math.max(0, told('secured') - BEFORE_ALL)),
+  time: Date.now() + told('ahead') * DAY,
+  holds: due.filter((id) => all.has(id)),
+});
 
 const answers = () =>
   new Promise((tell) => {
@@ -56,6 +74,7 @@ function holds() {
     stored: all.length,
     held: fault === 'held for a leader' ? Math.min(1, all.length) : held.length,
     problems: isTwice ? [`${all[0]} stands 2 times in households`] : [],
+    last: BEFORE_ALL + all.length,
   };
 }
 
@@ -75,6 +94,8 @@ else if (command === 'authority') {
 } else if (command === 'stop' && existsSync(running)) {
   process.kill(Number(readFileSync(running, 'utf8')));
   rmSync(running);
+} else if (command === 'secured' || command === 'ahead') {
+  writeFileSync(path.join(folder, command), number);
 } else if (command === 'code') process.stdout.write(`${MEMBERS[number - 1].slice(-6)}\n`);
 else if (command === 'ask') {
   for await (const line of createInterface({ input: process.stdin })) {

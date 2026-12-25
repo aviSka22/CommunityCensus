@@ -1,6 +1,6 @@
 /**
- * The flows in which the storage of the phone is in trouble (S16): no room for the receipts, a file
- * that a newer app has made, and a change of the file's structure that fails.
+ * The flows about the member's file: no room for the receipts, a file that a newer app has made, a
+ * change of its structure that fails (S16), and one that comes to its end (S17).
  */
 import { setTimeout as pause } from 'node:timers/promises';
 
@@ -9,6 +9,7 @@ import { closeApp, tapOn } from '../form/phone.ts';
 
 import {
   enterTwenty,
+  enterUntil,
   look,
   ready,
   sendTheRest,
@@ -16,8 +17,8 @@ import {
   TWENTY,
   untilItSays,
   type Check,
-  type Run,
 } from './check.ts';
+import { filesOf } from './files.ts';
 import { withApp } from './phone.ts';
 import { AT_ONCE } from './relay.ts';
 
@@ -49,25 +50,6 @@ export const storageFullOnReceipt: Check = (run) =>
       `once more, and the server holds each of ${run.entered} once`,
     ].join(' ');
   });
-
-const KEPT = '/data/local/tmp/census-kept';
-/** All but what SQLite makes anew at each start. */
-const OF_MEMBERS = 'ls | grep ^member- | grep -v shm';
-
-/** The members' files of the app, which root alone can read. The app must not run. */
-function filesOf({ phone, appId }: Run) {
-  const inside = (command: string) =>
-    phone.asRoot(`cd /data/data/${appId}/files/census-db && ${command}`);
-  return {
-    /** The checksum of each. */
-    look: () => inside(`md5sum $(${OF_MEMBERS})`),
-    keep: () =>
-      void inside(`rm -rf ${KEPT} && mkdir ${KEPT} && cp $(${OF_MEMBERS}) ${KEPT} && echo kept`),
-    /** Into the files that are there, so that they stay the app's own. */
-    putBack: () =>
-      void inside(`for one in $(${OF_MEMBERS}); do cat ${KEPT}/$one >$one || exit 1; done`),
-  };
-}
 
 /** Longer than the first wait of the engine, with its random part. */
 const CLOSED_MS = setting('SYNC_CLOSED_MS', 40_000);
@@ -126,5 +108,34 @@ export const migrationFailure: Check = (run) =>
       `with the member's file marked ${marked} the change to ${own} failed at the start, and the copy`,
       `was put back: ${phone.saved} of ${phone.saved} waited there with their right bytes, and all`,
       `of them went`,
+    ].join(' ');
+  });
+
+/** So many households are on the phone. The server has one half of them, and the other half waits. */
+const MANY = setting('SYNC_MANY', 200);
+
+export const migrationWith200: Check = (run) =>
+  withApp(run, async (app) => {
+    await run.relay.shut();
+    await enterUntil(MANY / 2, run, app);
+    await sendTheRest(run, app);
+    const before = (await enterUntil(MANY / 2, run, app)).phone;
+    const marked = await app.markStructure('before');
+    closeApp(run.appId);
+    // This start makes the change, like the first one after an update of the app.
+    const after = (await look(run, app)).phone;
+    const found = await app.markStructure('own');
+    const [own] = marked.split(' to ');
+    if (found !== `${own} to ${own}`) {
+      throw new Error(`the file was taken back ${marked}, and after the start it was ${found}`);
+    }
+    if (after.saved !== before.saved || after.received !== before.received) {
+      throw new Error(`${after.saved} wait and ${after.received} are received, unlike before`);
+    }
+    await sendTheRest(run, app);
+    return [
+      `with ${before.all} households in it, ${before.saved} of them waiting, the file was taken back`,
+      `${marked}, and the next start changed it again: ${after.verified} had their right bytes, all`,
+      `stood as before, and the ${after.saved} went`,
     ].join(' ');
   });

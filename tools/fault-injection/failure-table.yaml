@@ -84,7 +84,7 @@
 - case: The phone’s clock is wrong
   run: [clock-jump, random-faults-edits, clock-forward-no-trim]
   app:
-    - 'src/services/sync/trim.test.ts::time is never that of the phone'
+    - 'src/services/sync/trim.test.ts::trim-timing: the time clock-forward-no-trim: is never that of the phone'
   stages:
     S16: '`clock-jump` on an emulator, where the certificate looks out of date'
 

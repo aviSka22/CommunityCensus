@@ -1,6 +1,6 @@
 /**
- * The flows of the sending (S09 and S16, tier 2), and what Home counts of it (S18), on a running
- * phone against the server of the job:
+ * The flows of the sending (S09, S16 and S17, tier 2), and what Home counts of it (S18), on a
+ * running phone against the server of the job:
  *
  *   node e2e/sync/run.ts <application id> <server folder> <folder> [--iphone <name>] [flow ...]
  *
@@ -42,9 +42,15 @@ import { killDuringReceiptWrite, killDuringRequest, killDuringUpload } from './k
 import { android, withApp } from './phone.ts';
 import { startRelayThread } from './relay-thread.ts';
 import { AT_ONCE } from './relay.ts';
+import { secureAndTrim } from './secured.ts';
 import { askServer } from './server.ts';
 import { sharedPhone } from './shared-phone.ts';
-import { migrationFailure, newerSchema, storageFullOnReceipt } from './storage.ts';
+import {
+  migrationFailure,
+  migrationWith200,
+  newerSchema,
+  storageFullOnReceipt,
+} from './storage.ts';
 
 /** The port that the app knows, or that `adb reverse` leads to. The server stands on the other. */
 const RELAY_PORT = setting('SYNC_RELAY_PORT', 8443);
@@ -147,21 +153,26 @@ const USUAL: Readonly<Record<string, Check>> = {
 };
 const CHECKS: Readonly<Record<string, Check>> = {
   ...USUAL,
-  // Those of S16 have a job of their own.
+  // Those of S16 and S17 have a job of their own.
   'kill-during-request': killDuringRequest,
   'kill-during-receipt-write': killDuringReceiptWrite,
   'clock-jump': clockJump,
   'storage-full-on-receipt': storageFullOnReceipt,
   'newer-schema': newerSchema,
   'migration-failure': migrationFailure,
+  'migration-with-200': migrationWith200,
+  'secure-and-trim': secureAndTrim,
   'shared-phone': sharedPhone,
 };
 /** The others need what only adb can do. */
 const ON_IPHONE = ['phase1-end-to-end', 'kill-during-request', 'kill-during-receipt-write'];
 /** They begin as on a new phone, whatever went before. */
-const ON_A_NEW_PHONE = ['phase1-end-to-end', 'home-count', 'shared-phone'];
-/** What it leaves is no beginning for another one: the server holds households for a leader. */
-const LEAVES_SOMETHING = ['shared-phone'];
+const ON_A_NEW_PHONE = ['phase1-end-to-end', 'home-count', 'migration-with-200', 'shared-phone'];
+/**
+ * What it leaves is no beginning for another one: a phone that has heard of a time to come, and a
+ * server that holds households for a leader.
+ */
+const LEAVES_SOMETHING = ['secure-and-trim', 'shared-phone'];
 
 function report(line: string) {
   console.log(line);

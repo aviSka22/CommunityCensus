@@ -84,8 +84,8 @@ export const askedTheServer = ({ relay }: Run, passed: number) =>
 
 /** What the server holds since the last fresh install. */
 export async function heldNow({ server, before }: Run): Promise<Held> {
-  const { stored, held, problems } = await server.holds();
-  return { stored: stored - before.stored, held: held - before.held, problems };
+  const { stored, held, ...others } = await server.holds();
+  return { ...others, stored: stored - before.stored, held: held - before.held };
 }
 
 /** What both sides hold now, with every household accounted for. */

@@ -4,19 +4,19 @@ import { openPage } from '../fake-log.mjs';
 import { change, enter, fault, isClosed, mark, phone, say, send, spoken } from './fake-phone.mjs';
 
 function selfCheck() {
-  const { saved, received, held, spoilt } = phone();
-  const all = saved.length + received.length + held.length;
+  const { saved, received, held, secured, trimmed, spoilt } = phone();
+  const whole = saved.length + received.length + held.length + Object.keys(secured).length;
   const values = {
-    all,
+    all: whole + trimmed.length,
     saved: saved.length,
     received: received.length,
     held: held.length,
-    secured: 0,
-    trimmed: 0,
-    verified: `${all - spoilt} of ${all}`,
+    secured: Object.keys(secured).length,
+    trimmed: trimmed.length,
+    verified: `${whole - spoilt} of ${whole}`,
     drafts: 'none',
   };
-  say(`store ${all} ${all - spoilt} none`);
+  say(`store ${values.all} ${whole - spoilt} none`);
   for (const [id, value] of Object.entries(values)) say(`check records-${id} ${value}`);
 }
 
@@ -39,7 +39,8 @@ export async function open(page) {
   if (button === 'enter-households') {
     enter();
     say('check records-entered 20 of 20');
-  } else if (button === 'send') say(`check sending-ending ${await send()}`);
-  else say(`check records-structure ${mark(button.replace('structure-', ''))}`);
+  } else if (button === 'send') {
+    say(`check sending-ending ${await send(undefined, { checksIn: true })}`);
+  } else say(`check records-structure ${mark(button.replace('structure-', ''))}`);
   selfCheck();
 }

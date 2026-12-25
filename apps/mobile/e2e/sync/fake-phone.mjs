@@ -31,8 +31,14 @@ export const BATCH = 20;
 const RECEIPT_MS = Number(process.env.FAKE_RECEIPT_MS ?? 2);
 /** The structure of a file that this app makes, and knows. */
 const OWN = 6;
-/** What stands in the file of a new member. `writes` counts what else was written there. */
-export const NOTHING = { saved: [], received: [], held: [], spoilt: 0, structure: OWN, writes: 0 };
+/**
+ * What stands in the file of a new member. `secured` has when each may go, `heard` the last time of
+ * the server, and `writes` counts what else was written there.
+ */
+export const NOTHING = {
+  ...{ saved: [], received: [], held: [], secured: {}, trimmed: [], heard: 0, spoilt: 0 },
+  ...{ structure: OWN, isTakenBack: false, writes: 0 },
+};
 /** `others`: the files of the members who were here before. */
 const FRESH = { ...NOTHING, member: null, asked: null, made: 0, others: {}, says: '' };
 /** `clock`: so many milliseconds off the right time. */
@@ -135,19 +141,28 @@ export const isClosed = () => phone().structure > OWN;
 /** For the next start: the file is said to be one of a newer app, one step behind, or its own. */
 export function mark(as) {
   const { structure } = phone();
-  const now = OWN + { newer: 1, older: -1, own: 0 }[as];
-  change(() => ({ structure: now }));
+  const now = OWN + { newer: 1, older: -1, own: 0, before: -1 }[as];
+  change(() => ({ structure: now, isTakenBack: as === 'before' }));
   return `${structure} to ${now}`;
 }
-/** What the app does with such a file when it opens. The change of one that is behind fails. */
+/**
+ * What the app does with such a file when it opens. The change of one that is behind fails, unless
+ * what it adds was taken out of the file.
+ */
 function openFile() {
-  const { structure, saved } = phone();
+  const { structure, saved, received, isTakenBack } = phone();
   if (structure > OWN && fault === 'writes in a newer file') {
     change(({ writes }) => ({ writes: writes + 1 }));
   }
   if (structure === OWN) return;
   if (fault === 'loses one in the change') change(() => ({ saved: saved.slice(1) }));
-  if (fault === 'the change comes to its end') change(() => ({ structure: OWN }));
+  if (fault === 'forgets a receipt in the change') {
+    change(() => ({ saved: [...saved, ...received.slice(-1)], received: received.slice(0, -1) }));
+  }
+  const isChanged = isTakenBack
+    ? fault !== 'the change fails'
+    : fault === 'the change comes to its end';
+  if (isChanged) change(() => ({ structure: OWN, isTakenBack: false }));
 }
 
 /** One batch after the other over this connection, for as long as answers come. */
@@ -171,11 +186,38 @@ async function sendAll(ask, { next, keep, reached }) {
 }
 
 /**
+ * After the households: which of them are in a copy, and what time it is. What was due by the time
+ * before is asked for, and goes where the server says that it has it.
+ */
+async function checkIn(ask) {
+  const { secured: before, heard } = phone();
+  const due = Object.keys(before).filter((id) => before[id] <= heard);
+  const answer = await ask({ due });
+  if (answer === null) return;
+  const days = fault === 'lets go a day too soon' ? 6 : 7;
+  change(({ received, secured, trimmed }) => {
+    const isSafe = (id) => answer.inCopy.includes(id) && fault !== 'believes no marker';
+    const later = Object.fromEntries(
+      received.filter(isSafe).map((id) => [id, answer.time + days * DAY]),
+    );
+    const goes = fault === 'never lets go' ? [] : answer.holds;
+    const stays = Object.entries({ ...secured, ...later }).filter(([id]) => !goes.includes(id));
+    const summaries = fault === 'forgets what it let go' ? [] : goes;
+    return {
+      received: received.filter((id) => !isSafe(id)),
+      secured: Object.fromEntries(stays),
+      trimmed: [...trimmed, ...summaries],
+      heard: Math.max(heard, answer.time),
+    };
+  });
+}
+
+/**
  * The app sends the oldest first and one batch at a time. `reached` hears how far it is: at the
  * server, with a request on its way, and after each receipt. What members before have left goes
  * after that. Gives how the run ended, in the app's own word.
  */
-export async function send(reached = () => undefined) {
+export async function send(reached = () => undefined, { checksIn = false } = {}) {
   openFile();
   change(() => ({ says: isClosed() && fault !== 'says nothing of a newer file' ? NEWER : '' }));
   // `adb reverse` goes on in aeroplane mode, so that is no reason not to.
@@ -183,7 +225,7 @@ export async function send(reached = () => undefined) {
   if (road === 0 || fault === 'the button is dead') return 'failed';
   if (isClosed() && fault !== 'asks beside a newer file') return 'failed';
   const left = Object.values(phone().others).some(({ saved }) => saved.length > 0);
-  if (phone().saved.length === 0 && !left) return 'all_sent';
+  if (phone().saved.length === 0 && !left && !checksIn) return 'all_sent';
   const isOpen = existsSync(open);
   const socket = isOpen ? connect(open) : connect(road, '127.0.0.1');
   socket.on('error', () => undefined);
@@ -228,6 +270,7 @@ export async function send(reached = () => undefined) {
         }),
     });
   }
+  if (isThere) await checkIn(ask);
   socket.destroy();
   if (isThere) await leaveConnection(road);
   return isThere ? 'all_sent' : 'failed';

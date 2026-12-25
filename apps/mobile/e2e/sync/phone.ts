@@ -109,9 +109,11 @@ export interface App {
   beginToSend(): void;
   /**
    * Writes into the member's file, for the next start of the app, that a newer app has made it, that
-   * it is one change behind, or that it is as this app makes it. Gives `6 to 7`: before, and now.
+   * it is one change behind, or that it is as this app makes it. With `before` that change is taken
+   * back in it, so that the file is one that the app before has left (S17). Gives `6 to 7`: what
+   * stood there, and what does now.
    */
-  markStructure(as: 'newer' | 'older' | 'own'): Promise<string>;
+  markStructure(as: 'newer' | 'older' | 'own' | 'before'): Promise<string>;
   home(): void;
   /** The page with Sync now. */
   syncDetails(): void;
