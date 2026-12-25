@@ -51,16 +51,27 @@ export async function until(what: string, isSo: () => boolean | Promise<boolean>
   }
 }
 
-/** Signs a member in with the code of the stand-in, once `before` has led to the mobile number. */
-export function signInAs(run: Run, member: number, before: Flow): void {
+/** Signs a member in with the code of the stand-in, from the mobile number on, or from `before`. */
+export function signInAs(run: Run, member: number, ...before: readonly Flow[]): void {
   const { mobile, code } = run.server;
   run.member = member;
-  run.maestro([before, flow('../parts/ask-for-code')], { MOBILE: mobile(member) });
+  run.maestro([...before, flow('../parts/ask-for-code')], { MOBILE: mobile(member) });
   run.maestro([flow('../parts/enter-code')], { CODE: code(member) });
 }
 /** The next member. After the last one, as after many failures, the first comes again. */
-export const signInNext = (run: Run, before: Flow) =>
-  signInAs(run, (run.member % run.server.members) + 1, before);
+export const signInNext = (run: Run, ...before: readonly Flow[]) =>
+  signInAs(run, (run.member % run.server.members) + 1, ...before);
+
+/**
+ * To the mobile number, where somebody is signed in already. An address asks for a run, as every one
+ * does, so the road is shut until that is over: nothing goes in the name of the member before.
+ */
+export async function leadToSignIn({ relay, maestro }: Run): Promise<void> {
+  await relay.shut();
+  maestro([flow('../parts/sign-in-again')]);
+  await relay.quiet(QUIET_MS);
+  await relay.open(AT_ONCE);
+}
 
 /** The app as on a new phone, and a member who signs in. */
 export async function signIn(run: Run): Promise<void> {

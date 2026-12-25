@@ -1,9 +1,7 @@
 /** The flow in which another member signs in on a phone where households wait (S16). */
-import { flow } from '../form/household.ts';
-
 import {
   enterTwenty,
-  ready,
+  leadToSignIn,
   SENT_MS,
   signInAs,
   signInNext,
@@ -15,7 +13,6 @@ import {
 } from './check.ts';
 import type { OnPhone } from './holdings.ts';
 import { withApp } from './phone.ts';
-import { AT_ONCE } from './relay.ts';
 
 /** So many households are in the list of who is signed in, and none of them waits. */
 async function mustShow(run: Run, who: string, count: number): Promise<void> {
@@ -31,17 +28,10 @@ async function mustShow(run: Run, who: string, count: number): Promise<void> {
 /** It begins with a fresh install, on which one member has signed in. */
 export const sharedPhone: Check = async (run) => {
   const { relay } = run;
-  const again = flow('../parts/sign-in-again');
   const first = run.member;
-  await relay.shut();
-  await withApp(run, async (app) => {
-    await enterTwenty(run, app);
-    await ready(run, app);
-  });
-  // The road opens while Sync details stands there and the app waits an hour for its next try. So nothing
-  // goes in the name of the first member before the second one is signed in.
-  await relay.open(AT_ONCE);
-  signInNext(run, again);
+  await withApp(run, (app) => enterTwenty(run, app));
+  await leadToSignIn(run);
+  signInNext(run);
   await until('the households of the first member are at the server', async () => {
     return (await heldNow(run)).stored >= TWENTY;
   });
@@ -52,8 +42,8 @@ export const sharedPhone: Check = async (run) => {
   }
   await mustShow(run, 'second', 0);
 
-  await withApp(run, async (app) => app.home());
-  signInAs(run, first, again);
+  await leadToSignIn(run);
+  signInAs(run, first);
   await mustShow(run, 'first', TWENTY);
   return [
     `the ${TWENTY} households of the first member went once the second one had signed in, and the`,

@@ -49,8 +49,12 @@ const FLOWS = {
     await send();
     return true;
   },
-  // By its address, from wherever the app stands (S18).
-  'sign-in-again': () => !isClosed(),
+  // By its address, from wherever the app stands (S18). So it asks for a run, as each address does.
+  'sign-in-again': async () => {
+    await send();
+    change(() => ({ page: 'mobile' }));
+    return !isClosed();
+  },
   households: () => {
     enter();
     return phone().offline || 'FAKE_IPHONE' in process.env;
