@@ -49,7 +49,7 @@ const useCount = () => useEntries(look);
 const use = () => renderHook(useCount);
 type Hook = Awaited<ReturnType<typeof use>>;
 /** What the page shows. */
-const shown = ({ result }: Hook) => {
+const shown = ({ result }: Pick<Hook, 'result'>) => {
   const { readAgain, ...now } = result.current;
   return now;
 };
@@ -119,6 +119,35 @@ describe('what a page shows of the households', () => {
     // Nor does it take the place of what is there by then.
     await after.arrive();
     expect(shown(page)).toEqual(ready(0));
+  });
+
+  it('is never that of the chip before, which has more of them and comes later', async () => {
+    const [ofAll, ofOne] = [late(15), late(2)];
+    const looks = { all: () => ofAll.number, one: () => ofOne.number };
+    const page = await renderHook(
+      ({ chip }: { readonly chip: keyof typeof looks }) => useEntries(looks[chip]),
+      { initialProps: { chip: 'all' } },
+    );
+    await page.rerender({ chip: 'one' });
+    await ofOne.arrive();
+    expect(shown(page)).toEqual(ready(2));
+    await ofAll.arrive();
+    expect(shown(page)).toEqual(ready(2));
+    // Until the newer one is there, the older one is better than none.
+    const [first, second] = [late(3), late(4)];
+    const inTurn = [first, second].map(
+      ({ number }) =>
+        () =>
+          number,
+    );
+    const again = await renderHook(({ at }: { readonly at: number }) => useEntries(inTurn[at]!), {
+      initialProps: { at: 0 },
+    });
+    await again.rerender({ at: 1 });
+    await first.arrive();
+    expect(shown(again)).toEqual(ready(3));
+    await second.arrive();
+    expect(shown(again)).toEqual(ready(4));
   });
 
   it('is an error where it cannot be read, until it can', async () => {
