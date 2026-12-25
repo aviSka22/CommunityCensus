@@ -36,6 +36,8 @@ it('Home counts what the database holds, after three saves, a restart, a change 
   jest.spyOn(console, 'info').mockImplementation(() => undefined);
   choose({ language: 'en', languageChosen: 'yes' });
   const phone = new Phone();
+  // As the emulator has none.
+  phone.ownLock.hasLock = false;
   await signInOn(phone, ANNA_ID, ANNA, { device_id: ANNA_ID });
   const census = censusFor(phone, ANNA_ID);
   const pictures: string[] = [];

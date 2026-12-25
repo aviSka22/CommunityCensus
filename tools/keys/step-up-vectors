@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Write the requests with their step-up proofs: data/reference/step-up/vectors.json.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+PYTHONPATH=.. exec uv run --locked --quiet python -m tools.keys.step_up_vectors

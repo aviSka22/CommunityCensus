@@ -9,7 +9,7 @@ from typing import Any
 import httpx2
 import psycopg
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
@@ -29,7 +29,7 @@ OPERATOR = Actor("technical", label="synthetic.operator")
 NAME = "Synthetika Udaharane"
 ADDRESS = "203.0.113.7"
 _CODE = re.compile(r"\b[0-9]{6}\b")
-_SECRET_FIELDS = ("access_token", "refresh_token", "upload_credential")
+_SECRET_FIELDS = ("access_token", "refresh_token", "upload_credential", "nonce")
 
 router = gated_router("/test", "test")
 
@@ -190,7 +190,8 @@ class Server:
         """As if this much time had gone by since everything that happened so far."""
         for table, columns in (
             ("otp_code", ("created_at", "expires_at")),
-            ("device", ("created_at",)),
+            ("device", ("created_at", "step_up_registered_at")),
+            ("step_up_challenge", ("created_at", "expires_at", "used_at")),
             (
                 "session",
                 (
@@ -205,7 +206,8 @@ class Server:
             moved = ", ".join(
                 f"{name} = {name} - make_interval(secs => {seconds})" for name in columns
             )
-            self.as_admin(f"UPDATE {table} SET {moved}")
+            # The triggers, which let nobody change a time, are off on this one connection.
+            self.as_admin(f"SET session_replication_role = replica; UPDATE {table} SET {moved}")
 
     def with_roles(self, *roles: str) -> None:
         self.app.state.sessions = replace(
@@ -222,12 +224,19 @@ class Server:
 
 
 @pytest.fixture
+def routers() -> list[APIRouter]:
+    """What the server serves beside its own routes. A module may give it others."""
+    return [router]
+
+
+@pytest.fixture
 def server(
     database: CensusDatabase,
     database_settings: Settings,
     engine: Engine,
     file_store: FileStore,
     log_capture: LogCapture,
+    routers: list[APIRouter],
 ) -> Iterator[Server]:
     """Without the floor, which has its own test. After every test its log and its audit trail are
     searched for each number, code, token and credential that it saw.
@@ -235,7 +244,7 @@ def server(
     with acting_as(OPERATOR):
         change(engine, "otp_answer_floor_ms", 0)
     sms = FakeSms()
-    app = create_app(database_settings, extra=[router], file_store=file_store, sms_provider=sms)
+    app = create_app(database_settings, extra=routers, file_store=file_store, sms_provider=sms)
     with TestClient(app, client=(ADDRESS, 50000)) as client:
         server = Server(app, client, engine, sms, database)
         yield server

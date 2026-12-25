@@ -35,7 +35,7 @@ function filesIn(variant: string, folder: string): string[] {
 }
 
 const TEST_ONLY =
-  /^(app\/\(dev\)|src\/dev\/(fill|form-preview|gallery|capture|self-check)|src\/design-system\/probe)\/|\.test-build\.ts$/;
+  /^(app\/\(dev\)|src\/dev\/(fill|form-preview|gallery|capture|self-check|step-up)|src\/design-system\/probe)\/|\.test-build\.ts$/;
 /** The constants that a build of this variant carries: the first ending with which there is a file. */
 function constantsIn(variant: string): string | undefined {
   const files = filesIn(variant, 'src/config');
@@ -55,8 +55,10 @@ describe('the production variant', () => {
       'app/(app)/(tabs)/index.tsx',
       'app/(app)/_layout.tsx',
       'app/(app)/household.tsx',
+      'app/(app)/settings/app-lock.tsx',
       'app/(app)/settings/index.tsx',
       'app/(app)/settings/language.tsx',
+      'app/(app)/settings/pin.tsx',
       'app/(app)/settings/theme-text-size.tsx',
       'app/(app)/sync-details.tsx',
       'app/(app)/update.tsx',
@@ -94,6 +96,7 @@ describe('the production variant', () => {
       'app/(dev)/reopen.tsx',
       'app/(dev)/self-check.tsx',
       'app/(dev)/server.tsx',
+      'app/(dev)/step-up-probe.tsx',
     ]);
     expect(filesIn(variant, 'src').some((file) => file.includes('design-system/probe'))).toBe(true);
   });

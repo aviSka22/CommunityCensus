@@ -1,0 +1,27 @@
+# Passes the lock that stands before a saved household (S19), on a phone without a screen lock. At
+# the first household the PIN of the app is chosen, twice the same, and at a later one it is
+# entered. For 15 minutes after that none of it is asked for.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'pin-1|record-name'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'set-pin'
+    commands:
+      - runFlow: enter-pin.yaml
+      - runFlow: enter-pin.yaml
+      - tapOn:
+          id: 'pin-continue'
+- runFlow:
+    when:
+      visible:
+        id: 'unlock-page'
+    file: enter-pin.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'record-name'
+    timeout: 10000

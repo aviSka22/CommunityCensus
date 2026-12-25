@@ -21,6 +21,39 @@ export interface DeviceEntry {
   readonly name?: string | null;
 }
 
+/**
+ * The app's own PIN, which only a phone without a screen lock needs, and the wrong tries at it
+ * (S19). They stand in one entry, so that a new PIN and a count of none come in one step.
+ */
+export interface PinEntry {
+  /** 32 random bytes, in hexadecimal. */
+  readonly salt: string;
+  /** SHA-256 over the salt and the PIN. The PIN itself stands nowhere. */
+  readonly hash: string;
+  readonly length: number;
+  readonly wrongTries: number;
+  /** When the newest of them was, in milliseconds since the phone was started. */
+  readonly triedAt: number;
+  /** The member signed in with a code because of it, and chooses a new one next. */
+  readonly isForgotten: boolean;
+}
+
+/**
+ * What this phone proves with that its member has just unlocked it (S19). The server holds the same
+ * once it was registered, and nobody else does.
+ */
+export interface StepUpEntry {
+  /** 32 random bytes, in base64. */
+  readonly secret: string;
+  /** Of its registration. The same each time that it is sent. */
+  readonly repeatKey: string;
+  /**
+   * `waiting`: the server has not said that it holds it. `useless`: it never will, and only the
+   * next sign-in with a code brings one that it takes.
+   */
+  readonly standing: 'waiting' | 'registered' | 'useless';
+}
+
 interface Held {
   readonly 'member.current': { readonly memberId: string };
   /** Everyone who signed in on this installation: the key store cannot list its own entries. */
@@ -29,8 +62,10 @@ interface Held {
   readonly device: DeviceEntry;
   /** Lets the member's records go on being sent when the session is over (PA-19). */
   readonly upload: { readonly credential: string };
+  readonly pin: PinEntry;
+  readonly 'step-up': StepUpEntry;
 }
-type OfOneMember = 'session' | 'device' | 'upload';
+type OfOneMember = 'session' | 'device' | 'upload' | 'pin' | 'step-up';
 type Single = Exclude<keyof Held, OfOneMember>;
 
 /**

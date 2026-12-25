@@ -12,6 +12,7 @@ function rowsIn(extra: object) {
 const OF_EVERY_BUILD = [
   { id: 'language', href: '/settings/language' },
   { id: 'theme-text-size', href: '/settings/theme-text-size' },
+  { id: 'app-lock', href: '/settings/app-lock' },
 ];
 
 it('Settings has a row for each page that there is, in the order of the screen map', () => {

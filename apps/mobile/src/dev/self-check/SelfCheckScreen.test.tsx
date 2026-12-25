@@ -35,6 +35,7 @@ interface World {
   readonly forms: readonly StoredVersion[];
   readonly rules: readonly LocationRule[];
   readonly places: Awaited<ReturnType<HeldPlaces['about']>>;
+  readonly lock: { readonly by: string; readonly isOpen: boolean };
 }
 
 const startsAt = '2026-12-01T00:00:00Z';
@@ -72,6 +73,7 @@ const ONE: World = {
   forms: [formOf(1, 'published', formText(1))],
   rules: ['try'],
   places: { listId: 'synthetic-1', version: 1, count: 30_294 },
+  lock: { by: 'pin', isOpen: false },
 };
 const ANOTHER: World = {
   info: { variant: 'development', version: '0.2.0', buildNumber: '8', ...addresses },
@@ -94,6 +96,7 @@ const ANOTHER: World = {
   forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
   rules: ['off', 'required'],
   places: { listId: 'karnataka-1', version: 12, count: 31_007 },
+  lock: { by: 'phone', isOpen: true },
 };
 
 let mockWorld = ONE;
@@ -117,7 +120,18 @@ jest.mock('@/services/entries/page-timing', () => ({
 }));
 jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open } }));
 jest.mock('@/services/auth', () => ({
-  auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
+  auth: {
+    holdings: () => Promise.resolve({ session: true, device: true, upload: false }),
+    state: () => ({ memberId: 'anna' }),
+  },
+}));
+const mockCloseAfter = jest.fn();
+jest.mock('@/services/app-lock', () => ({
+  appLock: {
+    look: () => Promise.resolve({ by: mockWorld.lock.by }),
+    isOpen: () => mockWorld.lock.isOpen,
+    closeAfter: (milliseconds: number) => void mockCloseAfter(milliseconds),
+  },
 }));
 jest.mock('@/services/collection/app-form', () => ({
   appForm: {
@@ -191,10 +205,10 @@ const hosts = (is: (props: Host['props']) => boolean) =>
 
 const TITLES = [
   ...(['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const),
-  'places',
+  ...(['places', 'lock'] as const),
 ] as const;
 /** By its test ID, what each line of the sections says after its label. */
-const SECTIONS = /^check-(build|timings|records|sending|receipts|forms|places)-/;
+const SECTIONS = /^check-(build|timings|records|sending|receipts|forms|places|lock)-/;
 const said = () =>
   Object.fromEntries(
     hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
@@ -212,7 +226,7 @@ const verdicts = (kind: 'ok' | 'failed') =>
 async function openIn(world: World, cell: Parameters<typeof renderIn>[0] = { language: 'en' }) {
   mockWorld = world;
   const drawn = await renderIn(cell, <SelfCheckScreen />);
-  await screen.findByTestId('check-receipts-verify', undefined, { timeout: 20_000 });
+  await screen.findByTestId('check-lock-now', undefined, { timeout: 20_000 });
   return drawn;
 }
 /** Later than the second tap of a double tap, which a button does not take. */
@@ -286,6 +300,8 @@ describe('the self-check screen', () => {
       'places-list': 'synthetic-1',
       'places-version': '1',
       'places-count': '30294',
+      'lock-way': 'pin',
+      'lock-now': 'locked',
     });
     expect(verdicts('ok')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
@@ -361,6 +377,14 @@ describe('the self-check screen', () => {
     expect(told.mock.calls.flat().join('\n')).not.toContain('Synthetika');
   });
 
+  it('has the lock close sooner for a flow, and as for everybody again', async () => {
+    await openIn(ONE);
+    await screen.findByTestId('check-lock-now');
+    await pressed('do-lock-soon');
+    await pressed('do-lock-usual');
+    expect(mockCloseAfter.mock.calls).toEqual([[5000], [15 * 60 * 1000]]);
+  });
+
   it('leads to the gallery', async () => {
     await openIn(ONE, { language: 'kn' });
     expect(screen.getByRole('button', { name: 'ಗ್ಯಾಲರಿ ತೆರೆಯಿರಿ' })).toBeEnabled();
@@ -383,6 +407,7 @@ describe('the self-check screen', () => {
       expect(controls.map(({ props }) => props['testID'])).toEqual([
         ...['open-gallery', 'do-measure-form', 'do-measure-pages', 'do-enter-households'],
         ...['do-fill-phone', 'do-search', 'do-send', 'do-search-places'],
+        ...['do-lock-soon', 'do-lock-usual'],
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);

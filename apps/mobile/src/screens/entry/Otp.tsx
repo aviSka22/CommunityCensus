@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { AppText } from '@/design-system/base/AppText';
@@ -30,6 +30,7 @@ function useSecondsUntil(at: number): number {
 
 export function OtpScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { asked } = useAuth();
   const [code, setCode] = useState('');
   const { attempt, doing, error, setError, offline } = useAttempt<'checking' | 'sending'>();
@@ -57,9 +58,14 @@ export function OtpScreen() {
       onContinue={() => {
         if (code.length < OTP_LENGTH) return setError('entry.otp.six_digits');
         void run('checking', async () => {
+          const { memberId: before } = auth.state();
           await auth.verifyCode(code);
-          // Back to the app where it was opened from, or into it for the first time.
-          router.dismissTo('/');
+          // Back to the page that led here, as a saved household whose PIN was forgotten (S19). Of
+          // another member nothing may be left on it, and the first sign-in was led here by none.
+          const around = navigation.getParent();
+          const isSame = before !== null && auth.state().memberId === before;
+          if (isSame && around?.canGoBack() === true) around.goBack();
+          else router.dismissTo('/');
         });
       }}
       onNewCode={() => {

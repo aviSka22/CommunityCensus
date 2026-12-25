@@ -49,7 +49,8 @@ export function PinPad({ label, length, value, onChange, error }: PinPadProps) {
 
   return (
     <View style={styles.pad}>
-      <AppText words={label} role="heading" align="center" />
+      {/* It changes while the pad stays: whoever hears the page learns that something else is asked. */}
+      <AppText words={label} role="heading" align="center" live="polite" />
       <View style={styles.dots}>
         {Array.from({ length }, (_, at) => (
           <Icon key={at} name={at < value.length ? 'radioOn' : 'radioOff'} tone="brand" />

@@ -1,7 +1,7 @@
 import { errorFrom, NoAnswer, NoSignIn, ServerError } from './errors';
 import type { paths } from './generated/api-types';
 
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type Json<T> = T extends { content: { 'application/json': infer Body } } ? Body : undefined;
 type BodyOf<O> = O extends { requestBody: infer Asked } ? Json<Asked> : undefined;
 type QueryOf<O> = O extends { parameters: { query?: infer Query } } ? NonNullable<Query> : never;
@@ -12,7 +12,7 @@ type AnswerOf<O> = O extends { responses: infer Given }
   : never;
 
 /** The routes of the contract that take this method. */
-type RouteWith<M extends Method> = {
+export type RouteWith<M extends Method> = {
   [Route in keyof paths]: paths[Route][M] extends undefined ? never : Route;
 }[keyof paths];
 
@@ -27,6 +27,16 @@ export type Asker =
   /** An upload credential, alone: no session goes with it (security.md, section 4). */
   | { readonly uploadCredential: string };
 
+/** A request as it leaves the phone. */
+export interface SentRequest {
+  /** In capital letters. */
+  readonly method: string;
+  /** From `/v1/` on, without the address of the server and without a question. */
+  readonly path: string;
+  /** The very text that is sent, before it is packed. Empty where there is none. */
+  readonly body: string;
+}
+
 export type Request<M extends Method, R extends RouteWith<M>> = {
   readonly as: Asker;
   /** Only for repeating a write whose answer was lost. Every other write gets a new key. */
@@ -37,6 +47,11 @@ export type Request<M extends Method, R extends RouteWith<M>> = {
   readonly query?: QueryOf<paths[R][M]>;
   /** The body goes in few bytes, where the client can make them. For the one large body: a batch. */
   readonly packed?: boolean;
+  /**
+   * Gives the headers that vouch for this very request (S19). It is asked once: after a renewal of
+   * the session the same request goes again, with the same headers.
+   */
+  readonly prove?: (sent: SentRequest) => Promise<Readonly<Record<string, string>>>;
   /** Ends the request before its time. That is `stopped`, and no failure of the network. */
   readonly signal?: AbortSignal;
 } & (BodyOf<paths[R][M]> extends undefined
@@ -184,7 +199,8 @@ export function createClient(parts: ClientParts): Client {
   }
 
   return {
-    async send(method, route, { as, repeatKey, status, query, body, packed = false, signal }) {
+    async send(method, route, request) {
+      const { as, repeatKey, status, query, body, packed = false, prove, signal } = request;
       const token = await tokenOf(as, signal);
       const text = body === undefined ? undefined : JSON.stringify(body);
       const gzip = packed ? parts.gzip : undefined;
@@ -203,9 +219,16 @@ export function createClient(parts: ClientParts): Client {
       if (typeof as === 'object' && 'uploadCredential' in as) {
         headers['X-Upload-Credential'] = as.uploadCredential;
       }
+      const address = addressOf(route, query);
+      if (prove !== undefined) {
+        // The path as it is sent, and not the name that the contract has for the route.
+        const path = address.replace(/\?.*$/, '');
+        const shown = { method: method.toUpperCase(), path, body: text ?? '' };
+        Object.assign(headers, await prove(shown));
+      }
 
       const sent = {
-        ...{ method, address: addressOf(route, query), good: status, signal },
+        ...{ method, address, good: status, signal },
         body: text === undefined || gzip === undefined ? text : gzip(text),
       };
 

@@ -11,8 +11,8 @@ DENIED_WORDS = frozenset(
     {
         "answer", "answers", "authorization", "authorisation", "body", "code", "codes",
         "cookie", "credential", "credentials", "mobile", "mobiles", "msisdn", "name", "names",
-        "note", "notes", "otp", "password", "payload", "payloads", "phone", "phones", "query",
-        "secret", "secrets", "text", "token", "tokens",
+        "nonce", "nonces", "note", "notes", "otp", "password", "payload", "payloads", "phone",
+        "phones", "proof", "proofs", "query", "secret", "secrets", "text", "token", "tokens",
     }
 )  # fmt: skip
 

@@ -3,9 +3,10 @@
 import gzip
 import uuid
 from collections.abc import Callable, Iterator
+from typing import Annotated
 
 import pytest
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
@@ -19,6 +20,7 @@ from app.core.routes import (
     gated_router,
     undeclared_routes,
 )
+from app.core.stepup import StepUp
 from app.main import create_app
 from tests.conftest import STARTING_ENVIRONMENT, ErrorBodyCheck, LogCapture
 
@@ -208,6 +210,67 @@ def a_get_declared_as_a_write() -> None:
     gated_router("/x", "x").get("/x")(function)
 
 
+def a_proof_of_nobody() -> None:
+    declare("public", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+
+
+def a_proof_beside_the_upload_credential() -> None:
+    declare("device-upload", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+
+
+def a_proof_for_a_read() -> None:
+    declare("member", write=False, repeat="none", no_audit_reason=NOTHING, step_up=True)
+
+
+def a_proof_without_a_repeat_key() -> None:
+    declare(
+        "member",
+        write=True,
+        repeat="natural",
+        repeat_reason=NOTHING,
+        no_audit_reason=NOTHING,
+        step_up=True,
+    )
+
+
+def a_proof_that_nobody_asks_for() -> None:
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function() -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
+def a_proof_that_the_declaration_hides() -> None:
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING)
+    def function(_: StepUp) -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
+def a_proof_with_a_query_beside_it() -> None:
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function(_: StepUp, area_id: uuid.UUID) -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
+def a_proof_with_a_query_in_one_model() -> None:
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function(_: StepUp, asked: Annotated[Sent, Query()]) -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
+def a_proof_with_a_query_further_down() -> None:
+    def area(area_id: uuid.UUID) -> uuid.UUID:
+        return area_id
+
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function(_: StepUp, _area: Annotated[uuid.UUID, Depends(area)]) -> None: ...
+
+    gated_router("/x", "x").post("/x")(function)
+
+
 @pytest.mark.parametrize(
     "wrong",
     [
@@ -219,8 +282,27 @@ def a_get_declared_as_a_write() -> None:
         a_named_record_without_an_audit_entry,
         a_post_declared_as_a_read,
         a_get_declared_as_a_write,
+        a_proof_of_nobody,
+        a_proof_beside_the_upload_credential,
+        a_proof_without_a_repeat_key,
+        a_proof_for_a_read,
+        a_proof_that_nobody_asks_for,
+        a_proof_that_the_declaration_hides,
+        a_proof_with_a_query_beside_it,
+        a_proof_with_a_query_in_one_model,
+        a_proof_with_a_query_further_down,
     ],
 )
 def test_a_wrong_declaration_cannot_be_made(wrong: Callable[[], None]) -> None:
-    with pytest.raises(ValueError, match=r"repeat|audit|declared as a read"):
+    with pytest.raises(ValueError, match=r"repeat|audit|declared as a read|step.up"):
         wrong()
+
+
+def test_a_proof_can_be_asked_for_further_down() -> None:
+    def confirmed(answered: StepUp) -> uuid.UUID:
+        return answered
+
+    @declare("member", write=True, repeat="key", no_audit_reason=NOTHING, step_up=True)
+    def function(place: int, _: Annotated[uuid.UUID, Depends(confirmed)]) -> None: ...
+
+    gated_router("/x", "x").post("/x/{place}")(function)

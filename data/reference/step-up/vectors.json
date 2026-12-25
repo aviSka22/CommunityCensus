@@ -1,0 +1,147 @@
+{
+  "vectors": [
+    {
+      "name": "as-the-app-writes",
+      "shows": "A body with no space outside a text",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "lA4JedelkSILFI5Xiz2o/UZBo7r3hxj/888ZS8rwmFQ="
+    },
+    {
+      "name": "spaces",
+      "shows": "The same object with spaces",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\": \"synthetic\", \"count\": 3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\ndc0213d3ba80dcbee3402454a14ff938296ae0bd2c6194c1ce49a8887e544efb",
+      "proof": "3cqGnLqO96RliaqlTy28+Dbogry5YJBnpHn6vqk99MQ="
+    },
+    {
+      "name": "order",
+      "shows": "The same object in another order",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"count\":3,\"kind\":\"synthetic\"}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\nfeeca0aa086979cfa99f6a2fb07bf17d28450d8e0bff9a89e5f39d5ec53df0be",
+      "proof": "23yVqpYG+d4CLJ03ao2Neima/OZqm3YPVNwCUSlLvG0="
+    },
+    {
+      "name": "line-feed",
+      "shows": "The same with a line feed",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}\n",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\nb86543732e7a6e88432e0b1dfc7bfb07dcde42aeef508ffc087fa618bd546a5c",
+      "proof": "UTduUobKUYWHnKf66UJReXqGcnnAXow2Q/40Iv9HK4I="
+    },
+    {
+      "name": "empty-object",
+      "shows": "An empty object is a body of two bytes",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "proof": "OVnYeznCZqRcauvW2oKNQvnLagMOGAp0yRJ7iPdLs1E="
+    },
+    {
+      "name": "no-body",
+      "shows": "Without a body it is the hash of zero bytes",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "lwjBy6Fa04HsA7+NXpEIl/CyktN688ckj3BH5waST2Q="
+    },
+    {
+      "name": "kannada",
+      "shows": "The hash is over UTF-8, where the last character of this note takes four bytes",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"note\":\"ಪರೀಕ್ಷೆ 𑌅\"}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\n4548f3666690d053c0c88204c98843da3a7909f918dfefac79effc6a378b19e0",
+      "proof": "v4dtI01/Xr0JkTi2zFg1ZoswJa1ZiOjgl/SrKjBt9is="
+    },
+    {
+      "name": "escapes",
+      "shows": "The same note written with escapes",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"note\":\"\\u0caa\\u0cb0\\u0cc0\\u0c95\\u0ccd\\u0cb7\\u0cc6 \\ud804\\udf05\"}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\n041004f6c53cf88f049da6ee1569688d290cbbae20bd29276855c7e99740f5aa",
+      "proof": "lgjN5xHntmfcTbPuI9samC6DZSZkbJW+35vkfwHrr8o="
+    },
+    {
+      "name": "method",
+      "shows": "The same request with another method",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "PUT",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPUT\n/v1/step-up/probe\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "yw7jpWP9lLJVjk/CU7Uw1gpfKdpF/kDKgLuWCvu2CeA="
+    },
+    {
+      "name": "one-id",
+      "shows": "An ID stands in the path",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/synthetic/d7d01b34-efac-58fd-9df8-2271c1f555c6",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/synthetic/d7d01b34-efac-58fd-9df8-2271c1f555c6\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "Uw0bOEm2WRufRa8CNiqPM3O+v99Md01fkGUZv5Emwps="
+    },
+    {
+      "name": "another-id",
+      "shows": "The same request for another ID",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/synthetic/0ac1dc50-b229-5626-9e91-8508ee9077af",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/synthetic/0ac1dc50-b229-5626-9e91-8508ee9077af\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "UrZtbi3+roB3EpvKAFnq5pPlcu8L5oYIunfutxk1txE="
+    },
+    {
+      "name": "next-challenge",
+      "shows": "The same request once more",
+      "phone_holds": "BfelAqHLZw7yTLVC88pKc1E9Hkbh/6N7SYn8w3z/SCU=",
+      "nonce": "aiWT1sM0b+ZVie63YcAFdXo81L1HlwzsmsqtrnAje1Y=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "aiWT1sM0b+ZVie63YcAFdXo81L1HlwzsmsqtrnAje1Y=\nPOST\n/v1/step-up/probe\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "uY3fd6b7B5FDiDiovCq47QluxAxiYkILbkF0n0Js8LU="
+    },
+    {
+      "name": "another-phone",
+      "shows": "The same request of another phone",
+      "phone_holds": "2lTRjWenY/n3VwBYB5kP3kLFA1U7bb2QEBbaYmmLXu4=",
+      "nonce": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=",
+      "method": "POST",
+      "path": "/v1/step-up/probe",
+      "body": "{\"kind\":\"synthetic\",\"count\":3}",
+      "text": "rBDR9C8SUXiaTelonUU6+/x+LIzRbLr1v2xY6RiYPlg=\nPOST\n/v1/step-up/probe\n7bf5c24184d5ceaa10163c600a52cfd64206e4fd1454d27e24f310f9a37ffc72",
+      "proof": "qiGbdseprdUIiDJwwVeVMN6MTPTMUCuk6psonJNBK+o="
+    }
+  ]
+}

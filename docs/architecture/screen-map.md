@@ -30,10 +30,11 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | OTP | All | Mobile number | N | S05 |
 | This number is not invited | All | Mobile number or OTP | N | S05 |
 | Profile set-up (name, optional photo) | All | First sign-in | N | S25 |
-| Set PIN (only on a phone with no screen lock) | All | Onboarding; Forgot PIN | W | S19 |
+| Set PIN (only on a phone with no screen lock; twice the same, then a tick) | All | Unlock, where there is none yet or it was forgotten; App lock; Onboarding (S25) | W | S19 |
 | Why we ask for location (once on a phone, and not where every rule is Off) | All | Before the first form | W | S15 |
 | Why we ask for alerts | All | Onboarding; first reminder | W | S19 |
-| Unlock | All | A record opened from My entries; Team tab; data team area | W | S19 |
+| Unlock (it stands in place of the page, at its address, and leads to that page; the phone's own question, or the PIN of the app; after ten wrong ones, or a forgotten one, a sign-in with a code) | All | A record opened from My entries; Team tab; data team area | W; the sign-in needs network and says so | S19 |
+| + Confirm that it is you (a step, not a page: the phone's own question, or the PIN of the app, before the request goes) | Whoever has the action | The sheet of a risky action | N | S19; first used in S24 |
 | + Encryption not available (three messages: no cipher in the build; the phone's storage or key store does not answer, also before it is known who is signed in; earlier work was kept, Continue) | All | Start-up gate; it stands in place of every other screen, so no link leads past it | W | S06 |
 
 ## Home
@@ -93,7 +94,7 @@ The pages up to Saved are one route, with Resume draft and the page for the vill
 | Profile | All | N to change | S25 |
 | Language | All | W | S18 |
 | Theme and text size | All | W | S18 |
-| App lock | All | W | S19 |
+| App lock (which unlock this phone uses; Set PIN or Change PIN where it has no screen lock) | All | W | S19 |
 | Alert preferences, and the permission state | All | W | S19 state row; S55 muting |
 | Help | All | W | S50 |
 | + Practice | All | W | S20 |

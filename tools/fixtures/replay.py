@@ -7,10 +7,12 @@ found there then, and the server has to hold every record unchanged.
 """
 
 import argparse
+import base64
 import gzip
 import hashlib
 import json
 import re
+import secrets
 import sys
 import tempfile
 import uuid
@@ -32,6 +34,7 @@ from app.core.db import make_engine, transaction
 from app.core.files import LocalFileStore
 from app.core.logging.redaction import HIDDEN
 from app.core.place_files import BASE, IN_THIS_REPOSITORY, in_folder, read_places
+from app.core.stepup.proof import proof_of, proof_text
 from app.core.tokens import UPLOAD, new_token, token_hash
 from app.main import create_app
 from app.modules.forms import location_rules
@@ -207,7 +210,12 @@ class _Replay:
             self._sign_in(db, phone)
             credential = new_token(UPLOAD)
             db.execute(_CREDENTIAL, {"id": phone.device_id, "hash": token_hash(credential)})
-        phone.given["upload_credential"] = credential
+        phone.given |= {
+            "upload_credential": credential,
+            "secret": base64.b64encode(secrets.token_bytes(32)).decode(),
+            "challenge_id": "",
+            "nonce": "",
+        }
 
     def _sign_in(self, db: Session, phone: Phone) -> None:
         sessions = self._app.state.sessions
@@ -235,11 +243,17 @@ class _Replay:
                 }
         elif request["asked_with"]:
             raise UnusableSetError(f"{name}: no request says whose phone this is")
-        sent: dict[str, Any] = {"json": body}
-        if headers.get("content-encoding") == "gzip":
+        sent = b"" if body is None else json.dumps(body, ensure_ascii=False).encode()
+        if sent:
             headers["content-type"] = "application/json"
-            sent = {"content": gzip.compress(json.dumps(body).encode())}
-        answer = self._client.request(request["method"], request["path"], headers=headers, **sent)
+        if phone is not None and "proof" in request["asked_with"]:
+            headers |= _confirmed(phone.given, request["method"], request["path"], sent)
+        # A proof is over the body as it was before it was packed.
+        if headers.get("content-encoding") == "gzip":
+            sent = gzip.compress(sent)
+        answer = self._client.request(
+            request["method"], request["path"], headers=headers, content=sent
+        )
         said = answer.json() if answer.content else None
         if phone is not None and isinstance(said, dict):
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}
@@ -272,6 +286,13 @@ class _Replay:
         if hashes != {item["receipt"]["payload_hash"]}:
             return [f"{name}: {item['record_id']} is stored with other bytes"]
         return []
+
+
+def _confirmed(given: dict[str, str], method: str, path: str, body: bytes) -> dict[str, str]:
+    """The answer to the newest challenge of this phone, for this one request."""
+    signed = proof_text(base64.b64decode(given["nonce"]), method, path.encode(), body)
+    proof = proof_of(base64.b64decode(given["secret"]), signed)
+    return {"x-step-up-challenge": given["challenge_id"], "x-step-up-proof": proof.decode()}
 
 
 def _items(body: object) -> list[dict[str, Any]]:

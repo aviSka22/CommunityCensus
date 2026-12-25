@@ -43,6 +43,7 @@ MAY_UPDATE_SOME_COLUMNS = {
     },
     "area_alias": {"status", "changed_in"},
     "location_rule": {"status"},
+    "step_up_challenge": {"used_at", "result"},
 }  # fmt: skip
 TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE, *MAY_UPDATE_SOME_COLUMNS})
 A_COLUMN = {
@@ -171,7 +172,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 34
+    assert len(TABLES) == 35
 
 
 @pytest.mark.usefixtures("stored")
@@ -243,6 +244,20 @@ def test_only_some_columns_of_these_ever_change(two_logins: Logins, table: str) 
     ).fetchall()
     may_change = {name for name, may in names if may}
     assert may_change == MAY_UPDATE_SOME_COLUMNS[table]
+
+
+def test_only_the_server_itself_reads_what_the_phones_confirm_with(two_logins: Logins) -> None:
+    """Whoever reads the secret of a phone can confirm in the name of its member (S19). A login that
+    comes later, such as the two of the desk (S58), gets its rights one by one.
+    """
+    readers = two_logins.admin.execute("""
+        SELECT rolname::text FROM pg_roles
+        WHERE rolname ~ '^census_'
+          AND (has_column_privilege(oid, 'device', 'step_up_secret', 'SELECT')
+               OR has_any_column_privilege(oid, 'step_up_challenge', 'SELECT'))
+        ORDER BY rolname
+    """).fetchall()
+    assert readers == [("census_app",), ("census_release",)]
 
 
 def test_a_later_table_gives_only_reading_and_adding(two_logins: Logins) -> None:

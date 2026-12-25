@@ -1,5 +1,5 @@
 import { currentLanguage, type TextKey, type Words } from '@/i18n';
-import { NoAnswer, ServerError } from '@/network/errors';
+import { NoAnswer, NoSignIn, ServerError } from '@/network/errors';
 
 /** What went wrong, for a screen: what to do about it, and the words to show. */
 export interface Problem {
@@ -10,6 +10,7 @@ export interface Problem {
 
 /** The codes that the app words by itself. Any other brings a sentence of the server's (PA-26). */
 const PLAIN = [
+  'bad_secret',
   'code_exhausted',
   'code_expired',
   'code_used',
@@ -20,9 +21,21 @@ const PLAIN = [
   'phone_replaced',
   'session_expired',
   'sign_in_required',
+  'step_up_expired',
+  'step_up_invalid',
+  'step_up_not_registered',
+  'step_up_replayed',
+  'step_up_required',
+  'step_up_reregister_refused',
   'try_later',
 ] as const;
-const WITH_WAIT = ['otp_address_limit', 'otp_number_limit', 'otp_phone_limit', 'otp_wait'] as const;
+const WITH_WAIT = [
+  'otp_address_limit',
+  'otp_number_limit',
+  'otp_phone_limit',
+  'otp_wait',
+  'too_many_challenges',
+] as const;
 
 const isOneOf = <T extends string>(codes: readonly T[], code: string): code is T =>
   (codes as readonly string[]).includes(code);
@@ -51,5 +64,8 @@ function wordsOf({ code, params, retryAfterSeconds, fallback }: ServerError): Wo
 export function problemOf(error: unknown): Problem {
   if (error instanceof ServerError) return { code: error.code, words: wordsOf(error) };
   if (error instanceof NoAnswer) return { code: 'no_answer', words: 'error.no_answer' };
+  if (error instanceof NoSignIn) {
+    return { code: 'sign_in_required', words: 'error.sign_in_required' };
+  }
   return { code: 'phone', words: 'error.phone' };
 }

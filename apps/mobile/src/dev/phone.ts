@@ -1,11 +1,13 @@
 import { createClient, type Client } from '@/network/client';
 import { ServerError } from '@/network/errors';
+import { FakePhoneLock } from '@/services/app-lock/testing';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakeLocation } from '@/services/location/testing';
 import type { FakeOwnEntries } from '@/services/own-entries/testing';
 import type { FakePlaces } from '@/services/places/testing';
+import type { FakeConfirming } from '@/services/step-up/testing';
 import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
@@ -44,6 +46,14 @@ export class Phone {
   readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
   /** What knows the member's own households. Without one there is no network for it. */
   entries: Pick<FakeOwnEntries, 'fetch'> | null = null;
+  /** Its screen lock. It has one, and opens at once, unless a test says otherwise. */
+  readonly ownLock = new FakePhoneLock();
+  /** What its member may do, by the names of the server. S25 brings them to the app. */
+  roles: readonly string[] = [];
+  /** When it was started, by `performance.now()`: an hour before the first test. */
+  startedAt = -60 * 60 * 1000;
+  /** What asks for a proof that the phone was unlocked. Without it that finds no network. */
+  confirming: Pick<FakeConfirming, 'fetch'> | null = null;
   /** What says where it is. The member was asked for it already, unless a test says otherwise. */
   readonly location = new FakeLocation();
   /** Of the app that was started last. */
@@ -66,7 +76,8 @@ export class Phone {
     this.#late.splice(0).forEach((answer) => answer());
   }
 
-  #keyStore(): KeyStore {
+  /** As the app sees it that is started now. */
+  keyStore(): KeyStore {
     const store = this.disk.keyStore();
     const answering = <T>(name: string, ask: () => Promise<T>): Promise<T> => {
       if (this.silent?.test(name) === true) return Promise.reject(new Error('locked'));
@@ -98,17 +109,21 @@ export class Phone {
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
         const address = String(request[0]);
         const list = /\/v1\/reference\/(\w+)/.exec(address)?.[1];
-        const asked = address.includes('/v1/me/entries')
-          ? this.entries
-          : list === undefined
-            ? this.census
-            : this.reference[list as 'forms' | 'places'];
+        const asked = address.includes('/step-up')
+          ? this.confirming
+          : address.includes('/v1/me/entries')
+            ? this.entries
+            : list === undefined
+              ? this.census
+              : this.reference[list as 'forms' | 'places'];
         return asked?.fetch(...request) ?? Promise.reject(new TypeError());
       }) as typeof fetch,
     });
     this.server = {
       send: (method, route, request) => {
-        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$)/.test(route);
+        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$|me\/step-up|step-up\/)/.test(
+          route,
+        );
         if (isPlayed) {
           return client.send(method, route, request);
         }
@@ -121,7 +136,7 @@ export class Phone {
     };
     const auth = createAuth({
       server: this.server,
-      keys: this.#keyStore(),
+      keys: this.keyStore(),
       firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
       now: () => this.clock.now().getTime(),
@@ -141,7 +156,7 @@ export class Phone {
   startStore(auth: Auth) {
     return createLocalStore({
       ...this.disk.parts(),
-      keys: this.#keyStore(),
+      keys: this.keyStore(),
       clock: this.clock,
       random: nodeRandom,
       auth,

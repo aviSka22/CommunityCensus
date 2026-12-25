@@ -213,6 +213,22 @@ it.each([
   120_000,
 );
 
+it('opens My entries and a household ten times each, once the phone was unlocked', async () => {
+  const { phone } = await openCheck();
+  await act(async () => {
+    const store = running.store.records();
+    if (store !== null) await saveAny(store);
+  });
+  await press('do-measure-pages');
+  // The screen is another one by then, and has nothing but the times. The driver reads the report.
+  while (!told.some((line) => line.startsWith('check timings-opened '))) await rest();
+  expect(told).toContain('check timings-opened 10 of 10');
+  await until('check-timings-record');
+  const ofTheLastTen = expect.stringMatching(/^\d+ ms \(10\)$/) as string;
+  expect(said('timings')).toMatchObject({ entries: ofTheLastTen, record: ofTheLastTen });
+  expect(phone.ownLock.asked).toHaveLength(1);
+}, 60_000);
+
 it('says how many the server held, and how many receipts failed a check', async () => {
   const { phone, server } = await openCheck();
   const save = (count: number) =>

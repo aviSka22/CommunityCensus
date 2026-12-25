@@ -321,6 +321,8 @@ Rights: SELECT, INSERT, UPDATE
 | `os_version` | text | yes | |
 | `model` | text | yes | |
 | `app_version` | text | yes | |
+| `step_up_secret` | bytea | yes | The 32 bytes that the phone keeps behind its lock and proves a confirmation with. Never given out |
+| `step_up_registered_at` | timestamp with time zone | yes | When they came. Set exactly when there are any |
 
 ### `otp_code`
 
@@ -365,6 +367,23 @@ Rights: SELECT, INSERT, UPDATE
 | `created_at` | timestamp with time zone | no | |
 | `ended_at` | timestamp with time zone | yes | |
 | `end_reason` | text | yes | Set exactly when the session is over |
+
+### `step_up_challenge`
+
+One row for each time a phone was asked to confirm. The hourly limit is counted from these rows, and an approval names the one that it was confirmed with (S33), so none is ever removed. The text that a phone answers with is in [`data/reference/step-up/`](../data/reference/step-up/README.md).
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `member_id` | uuid | no | `member` |
+| `device_id` | uuid | no | `device`. Only this member on this phone can answer it |
+| `nonce` | bytea | no | 32 random bytes |
+| `created_at` | timestamp with time zone | no | |
+| `expires_at` | timestamp with time zone | no | Two minutes later |
+| `used_at` | timestamp with time zone | yes | The first answer, good or bad. After it the row never changes |
+| `result` | text | yes | `accepted`, `invalid` or `expired`. Set exactly when it was used |
 
 ## The form
 
@@ -607,7 +626,7 @@ Rights: SELECT, INSERT, UPDATE
 | `updated_at` | timestamp with time zone | no | |
 | `updated_by` | text | no | The operator's account name, or `migration` |
 
-The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
+The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30). The step-up confirmation reads three (S19): `step_up_challenge_seconds` (120), `step_up_challenges_per_hour` (20) and `step_up_reregister_minutes` (10). `unlock_open_minutes` (15) is the phone's own; the server keeps it and reads it nowhere.
 
 The places have two (S14): `places_list_id`, which only the loader of the places changes (`base` until a list of hoblis, villages and wards is loaded), and `places_page_size` (500).
 
@@ -823,10 +842,13 @@ Rights: SELECT, INSERT
 | `already_counted_check_only_pruned` | `already_counted_check` | Every DELETE, but that of a row over 7 days old by `census_retention` |
 | `area_never_deleted`, `area_alias_never_deleted` | the table of that name | DELETE and TRUNCATE |
 | `area_fixed_columns`, `area_alias_fixed_columns` | the table of that name | A change of any column but those named in "Columns that change", and the five of an area that a later stage writes: `lgd_code`, `kgis_code`, `shape`, `assembly_id` and `lok_sabha_id` |
+| `step_up_challenge_never_deleted` | `step_up_challenge` | DELETE and TRUNCATE |
+| `step_up_challenge_fixed_columns` | `step_up_challenge` | A change of any column but those named in "Columns that change" |
+| `step_up_challenge_used_once` | `step_up_challenge` | Every change once `used_at` is set |
 
 The triggers hold for every login, `census_release` included.
 
-Columns that change, in the tables of the form, of its location rule and of the places. `census_app` may update these and no others:
+Columns that change, in the tables of the form, of its location rule and of the places, and in `step_up_challenge`. `census_app` may update these and no others:
 
 | Table | Columns |
 | --- | --- |
@@ -838,6 +860,7 @@ Columns that change, in the tables of the form, of its location rule and of the 
 | `location_rule` | `status` |
 | `area` | `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at`, `changed_in` |
 | `area_alias` | `status`, `changed_in` |
+| `step_up_challenge` | `used_at`, `result` |
 
 ## The two hash rules
 

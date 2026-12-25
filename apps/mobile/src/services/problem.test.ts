@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { setLanguage, translate } from '@/i18n';
-import { NoAnswer, ServerError } from '@/network/errors';
+import { NoAnswer, NoSignIn, ServerError } from '@/network/errors';
 
 import { problemOf, waitWords } from './problem';
 
@@ -10,6 +10,17 @@ const said = (error: unknown, language: 'kn' | 'en' = 'en') =>
   translate(language, problemOf(error).words);
 
 describe('a problem in words', () => {
+  it('has words of its own for each refusal of a confirmation (S19)', () => {
+    const codes = ['required', 'invalid', 'expired', 'replayed', 'not_registered'];
+    const all = [...codes, 'reregister_refused'].map((code) => said(refused(`step_up_${code}`)));
+    expect(new Set([...all, said(refused('bad_secret'))]).size).toBe(7);
+    expect([...all, said(refused('bad_secret'))]).not.toContain('A sentence.');
+    const tooMany = refused('too_many_challenges', { retry_after_seconds: 600 });
+    expect(said(tooMany)).toBe(
+      'You were asked to confirm too many times. Try again in 10 minutes.',
+    );
+  });
+
   it('counts the tries that are left', () => {
     expect(said(refused('code_wrong', { params: { tries_left: 4 } }))).toBe(
       'This code is not right. You can try 4 more times.',
@@ -53,5 +64,9 @@ describe('a problem in words', () => {
   it('tells no answer from a fault of the phone', () => {
     expect(problemOf(new NoAnswer('too_slow')).code).toBe('no_answer');
     expect(problemOf(new Error('locked')).code).toBe('phone');
+  });
+
+  it('asks for a sign-in alike where the server wants one and where the phone holds none', () => {
+    expect(problemOf(new NoSignIn())).toEqual(problemOf(refused('sign_in_required')));
   });
 });

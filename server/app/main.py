@@ -23,6 +23,7 @@ from app.modules.forms import routes as forms
 from app.modules.people import routes as people
 from app.modules.quality.already_counted import routes as already_counted
 from app.modules.signin import routes as signin
+from app.modules.signin import step_up
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
 from app.modules.signin.sms import SmsProvider, make_sms_provider
@@ -52,8 +53,8 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
         responses=_ANY_ROUTE_ANSWERS,
     )
     for module in (
-        health.router, signin.router, people.router, forms.router, places.router, sync.router,
-        own_entries.router, already_counted.router, *extra,
+        health.router, signin.router, step_up.router, people.router, forms.router, places.router,
+        sync.router, own_entries.router, already_counted.router, *extra,
     ):  # fmt: skip
         router.include_router(module)
     return router
@@ -120,6 +121,8 @@ def create_app(
     install_error_handlers(app)
     if settings.fault_switches_enabled:
         extra = [*extra, faults.router]
+    if settings.environment != "live":
+        extra = [*extra, step_up.probe_router]
     app.include_router(_version_one(extra))
     check_served_routes(app, live=settings.environment == "live")
     app.state.route_templates = route_templates(app)
